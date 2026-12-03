@@ -2,7 +2,7 @@
 
 import os
 import stat
-import subprocess
+import sys
 import platform
 import shutil
 import fnmatch
@@ -40,6 +40,7 @@ def _platform_launcher_names(system: str) -> List[str]:
             "fiji-windows-x64.exe",
             "fiji-windows-arm64.exe",
             "fiji-windows-x86.exe",
+            "fiji-windows-x32.exe",
             "fiji-win64.exe",
             "fiji-win32.exe",
             "fiji.exe",
@@ -49,6 +50,9 @@ def _platform_launcher_names(system: str) -> List[str]:
             "imagej.exe",
         ]
     return [
+        "fiji-linux-x64",
+        "fiji-linux-arm64",
+        "fiji-linux-x32",
         "fiji-linux64",
         "fiji-linux32",
         "fiji-linux",
@@ -66,7 +70,7 @@ def _platform_launcher_globs(system: str) -> List[str]:
     """Return bounded filename globs for versioned launchers such as AppImages."""
 
     if system == "windows":
-        return ["Fiji*.exe", "fiji*.exe", "ImageJ*.exe", "imagej*.exe"]
+        return []
     if system == "darwin":
         return []
     return [
@@ -91,7 +95,7 @@ def _launcher_relative_paths(system: str) -> List[Path]:
         relative_paths.extend(
             [
                 Path("Contents") / "MacOS" / name
-                for name in _macos_fiji_fallback_names()
+                for name in names
             ]
         )
         relative_paths.extend(
@@ -145,6 +149,13 @@ def _candidate_priority(path: str, original_index: int) -> tuple[int, int]:
     except OSError:
         comparison_path = str(candidate).lower()
 
+    if platform.system().lower() in {"windows", "linux"}:
+        machine = platform.machine().lower()
+        launcher = candidate.stem.lower()
+        if ((machine in {"amd64", "x86_64"} and launcher.endswith("-arm64")) or
+                (machine in {"arm64", "aarch64"} and launcher.endswith("-x64"))):
+            return (3, original_index)
+
     if "fiji" in comparison_path:
         return (0, original_index)
 
@@ -191,13 +202,14 @@ def _select_executable_file(paths: Iterable[str]) -> Optional[str]:
         if not raw_path:
             continue
         path = str(Path(os.path.expandvars(raw_path)).expanduser())
+        if not _looks_executable_file(path):
+            continue
         normalized_key = _path_key(path)
         if normalized_key in seen:
             continue
         seen.add(normalized_key)
 
-        if _looks_executable_file(path):
-            candidates.append((_candidate_priority(path, index), path))
+        candidates.append((_candidate_priority(path, index), path))
 
     if not candidates:
         return None
@@ -229,10 +241,10 @@ def _resolve_launcher_from_path(raw_path: str) -> Optional[str]:
         return None
 
     system = platform.system().lower()
-    expanded_path = os.path.expandvars(raw_path)
+    expanded_path = os.path.expandvars(raw_path.strip().strip('"'))
     path = Path(expanded_path).expanduser()
 
-    if any(char in str(path) for char in "*?[]"):
+    if not path.exists() and any(char in path.name for char in "*?[]"):
         parent = path.parent
         try:
             matches = [str(candidate) for candidate in parent.glob(path.name)]
@@ -265,7 +277,11 @@ def _select_existing_executable(paths: Iterable[str]) -> Optional[str]:
 def _looks_executable_file(path: str) -> bool:
     """Return whether a path is a launchable executable for the current OS."""
 
-    if not os.path.isfile(path):
+    try:
+        info = os.stat(path)
+    except OSError:
+        return False
+    if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
         return False
     if platform.system().lower() == "windows":
         candidate = Path(path)
@@ -273,6 +289,9 @@ def _looks_executable_file(path: str) -> bool:
         # Accept only Fiji/ImageJ launcher basenames, including named batch wrappers.
         known = {Path(name).stem.lower() for name in _platform_launcher_names("windows")}
         return candidate.suffix.lower() in WINDOWS_EXECUTABLE_SUFFIXES and candidate.stem.lower() in known
+    if Path(path).name == "JavaApplicationStub":
+        if not any(parent.name.lower() in {"fiji.app", "imagej.app"} for parent in Path(path).parents):
+            return False
     return os.access(path, os.X_OK)
 
 
@@ -290,7 +309,8 @@ def _find_named_executables(
 
     matches: list[str] = []
     seen: set[str] = set()
-    name_set = set(names)
+    windows = platform.system().lower() == "windows"
+    name_set = {name.casefold() if windows else name for name in names}
     glob_patterns = patterns or []
     pruned_dirs = {
         ".cache",
@@ -303,6 +323,8 @@ def _find_named_executables(
         "node_modules",
         "site-packages",
     }
+
+    is_junction = getattr(os.path, "isjunction", lambda _: False)
 
     for raw_root in existing_roots:
         root = Path(raw_root)
@@ -325,10 +347,12 @@ def _find_named_executables(
                     name
                     for name in dirs
                     if name not in pruned_dirs and not name.endswith(".egg-info")
+                    and not (windows and os.path.islink(current_path / name))
+                    and not (windows and is_junction(current_path / name))
                 ]
 
             for filename in files:
-                if filename not in name_set and not any(
+                if (filename.casefold() if windows else filename) not in name_set and not any(
                     fnmatch.fnmatchcase(filename, pattern) for pattern in glob_patterns
                 ):
                     continue
@@ -406,7 +430,7 @@ def _contextual_search_roots() -> List[str]:
 
     roots: list[str] = []
     for path in (cwd, *cwd.parents):
-        if path == home:
+        if path == home or path == Path(path.anchor):
             break
         roots.append(str(path))
         if path.parent == path:
@@ -461,58 +485,55 @@ def _linux_search_roots() -> List[str]:
     )
 
 
+def _windows_drive_roots() -> List[Path]:
+    """Only probe local fixed drives. Avoid network shares and empty media."""
+    if sys.platform != "win32":
+        return []
+    import ctypes
+    api = ctypes.windll.kernel32
+    mask = api.GetLogicalDrives()
+    drives = [Path(f"{chr(65 + n)}:/") for n in range(26) if mask & (1 << n)]
+    return [drive for drive in drives if api.GetDriveTypeW(str(drive)) == 3]
+
+
+def _windows_registered_launchers() -> List[str]:
+    if sys.platform != "win32":
+        return []
+    import winreg
+    paths = []
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
+            for name in _platform_launcher_names("windows"):
+                key = rf"Software\Microsoft\Windows\CurrentVersion\App Paths\{name}"
+                try:
+                    with winreg.OpenKey(hive, key, 0, winreg.KEY_READ | view) as handle:
+                        value = winreg.QueryValueEx(handle, "")[0]
+                    if isinstance(value, str):
+                        paths.append(value)
+                except OSError:
+                    continue
+    return paths
+
+
 def _windows_search_roots() -> List[str]:
-    """Return bounded Windows roots that commonly contain Fiji.app installs."""
-
-    raw_roots = [
-        os.environ.get("ProgramFiles"),
-        os.environ.get("ProgramFiles(x86)"),
-        os.environ.get("LOCALAPPDATA"),
-        os.path.expanduser(r"~\Desktop"),
-        os.path.expanduser(r"~\Downloads"),
-        os.path.expanduser(r"~\Documents"),
-        os.path.expanduser("~"),
-    ]
-    roots: list[str] = []
-    seen: set[str] = set()
-    for raw_root in raw_roots:
-        if not raw_root:
+    home = Path.home()
+    roots = [str(home / name) for name in ("Downloads", "Desktop", "Documents")]
+    for variable in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
+        if folder := os.environ.get(variable):
+            roots.extend(str(Path(folder) / name) for name in ("Desktop", "Documents", "Downloads"))
+    for variable in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "LOCALAPPDATA"):
+        if folder := os.environ.get(variable):
+            roots.append(folder)
+    for drive in _windows_drive_roots():
+        for name in ("Tools", "Apps", "Applications", "Programs", "PortableApps", "Software"):
+            roots.append(str(drive / name))
+        try:
+            roots.extend(str(child) for child in drive.iterdir()
+                         if child.name.lower().startswith(("fiji", "imagej")) and child.is_dir())
+        except OSError:
             continue
-        root = os.path.abspath(os.path.expandvars(os.path.expanduser(raw_root)))
-        normalized = os.path.normcase(root)
-        if normalized in seen or not os.path.isdir(root):
-            continue
-        seen.add(normalized)
-        roots.append(root)
-    return roots
-
-
-def _find_windows_executables(roots: List[str]) -> List[str]:
-    """Find Windows executables with a bounded per-root recursive search."""
-
-    candidates: list[str] = []
-    patterns = ["ImageJ*.exe", "fiji*.exe"]
-    for root in roots:
-        if not os.path.isdir(root):
-            continue
-        for pattern in patterns:
-            try:
-                result = subprocess.check_output(
-                    ["where", "/R", root, pattern],
-                    text=True,
-                    timeout=10,
-                    stderr=subprocess.DEVNULL,
-                )
-            except (
-                subprocess.TimeoutExpired,
-                subprocess.CalledProcessError,
-                FileNotFoundError,
-            ):
-                continue
-            candidates.extend(
-                line.strip() for line in result.splitlines() if line.strip()
-            )
-    return candidates
+    roots.append(str(home))
+    return [path for path in _dedupe_search_roots(roots) if os.path.isdir(path)]
 
 
 def _macos_launcher_arch(path: Path) -> Optional[str]:
@@ -601,6 +622,17 @@ def normalize_fiji_path(fiji_path: str) -> str:
     return str(selected or resolved)
 
 
+def find_fiji_in_folder(folder: str) -> Optional[str]:
+    """Look in the selected folder and its unpacked installation subfolders."""
+    found = _select_existing_executable([folder])
+    if found:
+        return found
+    system = platform.system().lower()
+    candidates = _find_named_executables([folder], _platform_launcher_names(system),
+                                         _platform_launcher_globs(system))
+    return _select_existing_executable(candidates)
+
+
 def find_fiji(custom_paths: Optional[List[str]] = None) -> Optional[str]:
     """
     Find Fiji or ImageJ across different platforms, preferring Fiji.
@@ -633,42 +665,29 @@ def find_fiji(custom_paths: Optional[List[str]] = None) -> Optional[str]:
         if (path := shutil.which(name)) is not None
     ]
 
-    filesystem_candidates: List[str] = []
-    if system == "darwin":
-        explicit_root_candidates = _select_existing_executable(_macos_search_roots())
-        if explicit_root_candidates:
-            filesystem_candidates.append(explicit_root_candidates)
-        filesystem_candidates.extend(
-            _find_named_executables(
-                _macos_search_roots(),
-                launcher_names,
-                _platform_launcher_globs(system),
-            )
-        )
-    elif system == "windows":
-        explicit_root_candidates = _select_existing_executable(
-            _windows_search_roots()
-        )
-        if explicit_root_candidates:
-            return explicit_root_candidates
-        filesystem_candidates.extend(
-            _find_windows_executables(
-                _windows_search_roots()
-            )
-        )
-    else:
-        explicit_root_candidates = _select_existing_executable(_linux_search_roots())
-        if explicit_root_candidates:
-            filesystem_candidates.append(explicit_root_candidates)
-        filesystem_candidates.extend(
-            _find_named_executables(
-                _linux_search_roots(),
-                launcher_names,
-                _platform_launcher_globs(system),
-            )
-        )
+    if system == "windows":
+        path_candidates.extend(_windows_registered_launchers())
+    selected = _select_existing_executable(path_candidates)
+    if selected:
+        return selected
 
-    return _select_existing_executable(path_candidates + filesystem_candidates)
+    if system == "windows":
+        roots = _windows_search_roots()
+    elif system == "darwin":
+        roots = _macos_search_roots()
+    else:
+        roots = _linux_search_roots()
+
+    selected = _select_existing_executable(roots)
+    if selected:
+        return selected
+
+    for root in roots:
+        found = _find_named_executables([root], launcher_names, _platform_launcher_globs(system))
+        selected = _select_existing_executable(found)
+        if selected:
+            return selected
+    return None
 
 
 def validate_fiji_path(fiji_path: str) -> bool:

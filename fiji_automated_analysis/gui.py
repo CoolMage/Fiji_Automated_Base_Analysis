@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import threading
+import tempfile
 from pathlib import Path
 from typing import Iterable, List, Sequence, Optional, Union
 
@@ -40,6 +41,8 @@ from fiji_automated_analysis.utils.general.fiji_utils import (
     detect_deconvolutionlab2_plugin,
     detect_ffmpeg_plugin,
     find_fiji,
+    find_fiji_in_folder,
+    validate_fiji_path,
 )
 from fiji_automated_analysis.utils.general.macro_builder import DEFAULT_MACRO_CODE
 from fiji_automated_analysis.utils.general.measurement_summary_utils import detect_summary_naming_patterns
@@ -336,6 +339,30 @@ def _linux_directory_dialog(
     return False, None
 
 
+def _launcher_preference() -> Path:
+    base = os.environ.get("LOCALAPPDATA") if os.name == "nt" else os.environ.get("XDG_CONFIG_HOME")
+    return (Path(base) if base else Path.home() / ".config") / "fiji-automated-analysis" / "launcher.txt"
+
+
+def _saved_launcher() -> str:
+    try:
+        path = _launcher_preference().read_text(encoding="utf-8").strip()
+        return path if validate_fiji_path(path) else ""
+    except (OSError, ValueError):
+        return ""
+
+
+def _remember_launcher(path: str) -> None:
+    target = _launcher_preference()
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False, mode="w", encoding="utf-8") as file:
+            file.write(path)
+        os.replace(file.name, target)
+    except OSError:
+        pass  # A read-only profile must still allow processing.
+
+
 def _read_macro_file(path_value: str) -> str:
     """Read a complete Fiji macro file selected through the GUI."""
 
@@ -544,7 +571,7 @@ class FijiProcessorGUI:
         path_frame.pack(fill=tk.X, expand=False, pady=(0, 10))
 
         self.base_path_var = tk.StringVar()
-        self.fiji_path_var = tk.StringVar()
+        self.fiji_path_var = tk.StringVar(value=_saved_launcher())
 
         self._add_labeled_entry(
             path_frame,
@@ -562,11 +589,11 @@ class FijiProcessorGUI:
             browse_command=lambda: self._browse_file(self.fiji_path_var),
             tooltip="Path to Fiji.app/ImageJ executable. Leave empty to auto-detect.",
         )
-        detect_button = tk.Button(path_frame, text="Detect Fiji", command=self._auto_detect_fiji)
-        detect_button.grid(
+        self.detect_button = tk.Button(path_frame, text="Detect Fiji", command=self._auto_detect_fiji)
+        self.detect_button.grid(
             row=1, column=3, padx=(5, 0)
         )
-        self._attach_tooltip(detect_button, "Find a Fiji or ImageJ executable automatically.")
+        self._attach_tooltip(self.detect_button, "Find a Fiji or ImageJ executable automatically.")
 
         # Keyword configuration ---------------------------------------------
         keyword_frame = tk.LabelFrame(main_frame, text="2. File matching", padx=10, pady=10)
@@ -1115,7 +1142,7 @@ class FijiProcessorGUI:
 
         mode_var = tk.StringVar(value=self.macro_mode_var.get())
         library_names = sorted(MACROS_LIB.keys())
-        initial_library = self.macro_library_var.get() or (library_names[0] if library_names else "")
+        initial_library = self.macro_library_var.get() or "save_mip"
         library_var = tk.StringVar(value=initial_library)
         library_note_var = tk.StringVar(
             value=_format_macro_profile_summary(initial_library) if initial_library else ""
@@ -1985,21 +2012,44 @@ class FijiProcessorGUI:
         window.protocol("WM_DELETE_WINDOW", window.destroy)
         window.grab_set()
 
-    def _auto_detect_fiji(self) -> None:
-        detected_path = find_fiji()
-        if detected_path:
-            self.fiji_path_var.set(detected_path)
-            self._log(f"Detected Fiji / ImageJ executable: {detected_path}")
-            messagebox.showinfo(
-                "Fiji / ImageJ detected",
-                f"Executable found at:\n{detected_path}",
-            )
-        else:
-            messagebox.showwarning(
-                "Fiji / ImageJ not found",
-                "Unable to automatically locate a Fiji or ImageJ executable."
-                "\nPlease specify the path manually.",
-            )
+    def _auto_detect_fiji(self, folder: str = "") -> None:
+        previous = self.fiji_path_var.get()
+        self.detect_button.configure(state=tk.DISABLED, text="Searching…")
+        results = queue.Queue()
+
+        def search():
+            try:
+                path = find_fiji_in_folder(folder) if folder else find_fiji()
+                results.put((path, None))
+            except Exception as exc:
+                results.put((None, str(exc)))
+
+        def finish():
+            try:
+                path, error = results.get_nowait()
+            except queue.Empty:
+                self.root.after(100, finish)
+                return
+            self.detect_button.configure(state=tk.NORMAL, text="Detect Fiji")
+            if self.fiji_path_var.get() != previous:
+                return
+            if error:
+                messagebox.showerror("Fiji search", error)
+            elif path:
+                self.fiji_path_var.set(path)
+                _remember_launcher(path)
+                self._log(f"Detected Fiji / ImageJ executable: {path}")
+                messagebox.showinfo("Fiji / ImageJ detected", path)
+            elif folder:
+                messagebox.showwarning("Fiji / ImageJ not found", f"No launcher found in {folder}.")
+            elif messagebox.askyesno("Fiji / ImageJ not found",
+                                     "Choose a folder to search for an extracted Fiji or ImageJ installation?"):
+                chosen = filedialog.askdirectory(parent=self.root, title="Search for Fiji or ImageJ")
+                if chosen:
+                    self._auto_detect_fiji(chosen)
+
+        threading.Thread(target=search, daemon=True).start()
+        self.root.after(100, finish)
 
     # ------------------------------------------------------------------
     # Keyword & ROI helpers
@@ -2633,6 +2683,7 @@ class FijiProcessorGUI:
         fiji_path = self.fiji_path_var.get().strip() or None
         if self._processor is None or (fiji_path and self._processor.fiji_path != fiji_path):
             self._processor = CoreProcessor(fiji_path=fiji_path)
+            _remember_launcher(self._processor.fiji_path)
         self.fiji_path_var.set(self._processor.fiji_path)
         return self._processor
 

@@ -627,3 +627,54 @@ def test_cli_passes_measurement_summary_only_when_enabled(
     )
     assert cli_main() == 0
     assert captured_options[-1].generate_measurement_summary is True
+
+
+def test_windows_portable_folder_and_quoted_hint(monkeypatch, tmp_path):
+    monkeypatch.setattr(fiji_utils.platform, "system", lambda: "Windows")
+    install = tmp_path / "microscopy [2026]" / "extracted" / "Fiji"
+    install.mkdir(parents=True)
+    real = install / "FiJi-Windows-X64.exe"
+    real.write_bytes(b"launcher")
+    (tmp_path / "Fiji-Setup.exe").write_bytes(b"installer")
+    assert fiji_utils.find_fiji_in_folder(str(tmp_path)) == str(real.resolve())
+    assert find_fiji([f'"{real}"']) == str(real.resolve())
+
+
+def test_windows_portable_drive_and_onedrive_roots(monkeypatch, tmp_path):
+    drive = tmp_path / "drive"
+    folder = drive / "Tools" / "imaging" / "Fiji"
+    folder.mkdir(parents=True)
+    exe = folder / "ImageJ-win64.exe"
+    exe.write_bytes(b"launcher")
+    cloud = tmp_path / "OneDrive" / "Desktop"
+    cloud.mkdir(parents=True)
+    monkeypatch.setenv("OneDrive", str(cloud.parent))
+    monkeypatch.setattr(fiji_utils, "_windows_drive_roots", lambda: [drive])
+    roots = fiji_utils._windows_search_roots()
+    assert str(cloud) in roots
+    assert str(drive / "Tools") in roots
+    assert str(drive) not in roots
+    monkeypatch.setattr(fiji_utils.platform, "system", lambda: "Windows")
+    assert fiji_utils.find_fiji_in_folder(str(drive / "Tools")) == str(exe.resolve())
+
+
+def test_modern_linux_native_launcher(monkeypatch, tmp_path):
+    monkeypatch.setattr(fiji_utils.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(fiji_utils.platform, "machine", lambda: "aarch64")
+    for name in ("fiji-linux-x64", "fiji-linux-arm64"):
+        exe = tmp_path / name
+        exe.write_text("#!/bin/sh\n")
+        exe.chmod(0o755)
+    assert fiji_utils.find_fiji_in_folder(str(tmp_path)) == str(exe.resolve())
+
+
+def test_saved_launcher_revalidated(tmp_path, monkeypatch):
+    from fiji_automated_analysis import gui
+    monkeypatch.setattr(gui, "_launcher_preference", lambda: tmp_path / "settings" / "launcher.txt")
+    monkeypatch.setattr(fiji_utils.platform, "system", lambda: "Windows")
+    path = tmp_path / "ImageJ-win64.exe"
+    path.write_bytes(b"test")
+    gui._remember_launcher(str(path))
+    assert gui._saved_launcher() == str(path)
+    path.unlink()
+    assert gui._saved_launcher() == ""
