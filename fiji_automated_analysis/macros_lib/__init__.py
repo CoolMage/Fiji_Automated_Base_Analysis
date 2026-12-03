@@ -138,6 +138,15 @@ MACROS_LIB.add_from_file(
     ),
 )
 MACROS_LIB.add_from_file(
+    "save_mip", "save_mip.ijm",
+    profile=MacroGuiProfile(
+        apply_roi_templates=False, save_processed_images=True, save_measurement_csv=False,
+        generate_measurement_summary=False, processed_suffix="MIP", processed_folder="MIP",
+        note="Saves one Z maximum-intensity projection per image, preserving channels and time points.",
+    ),
+)
+
+MACROS_LIB.add_from_file(
     "create_mip_per_channel",
     "create_mip_per_channel.ijm",
     profile=MacroGuiProfile(

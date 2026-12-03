@@ -29,6 +29,7 @@ from fiji_automated_analysis.utils.general.macro_builder import DEFAULT_MACRO_CO
 BASE_MACRO_NAMES = {
     "inspect_image_metadata",
     "split_channels_to_folder",
+    "save_mip",
     "create_mip_per_channel",
     "create_rgb_mip",
     "export_channel_mip_with_display_range",
@@ -348,6 +349,18 @@ def test_windows_validation_accepts_existing_exe(
 
     assert fiji_utils.validate_fiji_path(str(fiji_path)) is True
     assert fiji_utils.validate_fiji_path(str(text_path)) is False
+
+
+def test_windows_setup_and_analysis_app_cannot_be_selected_as_fiji(tmp_path, monkeypatch):
+    monkeypatch.setattr(fiji_utils.platform, "system", lambda: "Windows")
+    for name in ("Fiji-Automated-Base-Analysis-1.1.0-Setup-x64.exe", "FijiAutomatedBaseAnalysis.exe"):
+        wrong = tmp_path / name
+        wrong.write_bytes(b"test")
+        assert not fiji_utils.validate_fiji_path(str(wrong))
+    assert fiji_utils._select_existing_executable([str(tmp_path)]) is None
+    launcher = tmp_path / "fiji-windows-x64.exe"
+    launcher.write_bytes(b"test")
+    assert fiji_utils._select_existing_executable([str(tmp_path)]) == str(launcher)
 
 
 def test_complete_macro_template_expands_placeholders() -> None:

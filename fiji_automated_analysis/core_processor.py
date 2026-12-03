@@ -31,6 +31,7 @@ from fiji_automated_analysis.utils.general.deconvolution import (
 from fiji_automated_analysis.utils.general.fiji_utils import (
     find_deconvolutionlab2_plugin,
     find_fiji,
+    normalize_fiji_path,
     validate_fiji_path,
 )
 from fiji_automated_analysis.utils.general.file_utils import normalize_path, convert_path_for_fiji, is_bioformats_file, extract_by_mask
@@ -119,7 +120,7 @@ class CoreProcessor:
         if not validate_fiji_path(fiji_path):
             raise RuntimeError(f"Invalid Fiji / ImageJ path: {fiji_path}")
 
-        self.fiji_path = fiji_path
+        self.fiji_path = normalize_fiji_path(fiji_path)
         self.macro_builder = MacroBuilder()
 
         print(f"Core Processor initialized with Fiji / ImageJ at: {self.fiji_path}")

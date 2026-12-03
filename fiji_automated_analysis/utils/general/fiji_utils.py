@@ -37,6 +37,9 @@ def _platform_launcher_names(system: str) -> List[str]:
         ]
     if system == "windows":
         return [
+            "fiji-windows-x64.exe",
+            "fiji-windows-arm64.exe",
+            "fiji-windows-x86.exe",
             "fiji-win64.exe",
             "fiji-win32.exe",
             "fiji.exe",
@@ -265,7 +268,11 @@ def _looks_executable_file(path: str) -> bool:
     if not os.path.isfile(path):
         return False
     if platform.system().lower() == "windows":
-        return Path(path).suffix.lower() in WINDOWS_EXECUTABLE_SUFFIXES
+        candidate = Path(path)
+        # The analysis installer and desktop app also start with "Fiji".
+        # Accept only Fiji/ImageJ launcher basenames, including named batch wrappers.
+        known = {Path(name).stem.lower() for name in _platform_launcher_names("windows")}
+        return candidate.suffix.lower() in WINDOWS_EXECUTABLE_SUFFIXES and candidate.stem.lower() in known
     return os.access(path, os.X_OK)
 
 
@@ -643,7 +650,7 @@ def find_fiji(custom_paths: Optional[List[str]] = None) -> Optional[str]:
             _windows_search_roots()
         )
         if explicit_root_candidates:
-            filesystem_candidates.append(explicit_root_candidates)
+            return explicit_root_candidates
         filesystem_candidates.extend(
             _find_windows_executables(
                 _windows_search_roots()

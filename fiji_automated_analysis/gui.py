@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import platform
 import queue
+import re
 import shutil
 import subprocess
 import threading
@@ -1308,7 +1309,7 @@ class FijiProcessorGUI:
             selected_mode = mode_var.get()
             if selected_mode == "file":
                 try:
-                    _read_macro_file(file_var.get())
+                    file_code = _read_macro_file(file_var.get())
                 except ValueError as exc:
                     messagebox.showerror("Macro file", str(exc), parent=window)
                     return
@@ -1337,11 +1338,31 @@ class FijiProcessorGUI:
                     ),
                     source_label="selected macro",
                 )
+            elif selected_mode in {"file", "code"}:
+                self._apply_custom_macro_options(file_code if selected_mode == "file" else self.macro_code_value)
             self._update_macro_summary()
             window.destroy()
 
         tk.Button(button_frame, text="Cancel", command=window.destroy).pack(side=tk.RIGHT, padx=(5, 0))
         tk.Button(button_frame, text="Save", command=_apply).pack(side=tk.RIGHT)
+
+    def _apply_custom_macro_options(self, code: str) -> None:
+        for name, template in MACROS_LIB.items():
+            if template.strip() == code.strip():
+                self._apply_macro_profile(name, overwrite_text_fields=False, source_label="selected macro")
+                return
+
+        # Custom macros request output paths through the public template placeholders.
+        placeholders = set(re.findall(r"\{(\w+)\}", code))
+        image_paths = {"out_tiff", "out_image", "OUT", "output_path", "output_path_native",
+                       "output_path_fiji", "output_dir_native", "output_dir_fiji", "output_dir_fiji_slash"}
+        csv_paths = {"CSV", "out_csv", "measurements_path", "measurements_path_native",
+                     "measurements_path_fiji", "measurements_dir_native", "measurements_dir_fiji",
+                     "measurements_dir_fiji_slash"}
+        if placeholders & image_paths:
+            self.save_processed_var.set(True)
+        if placeholders & csv_paths:
+            self.save_measurements_var.set(True)
 
     def _update_macro_summary(self) -> None:
         mode = self.macro_mode_var.get()
@@ -2244,7 +2265,12 @@ class FijiProcessorGUI:
         except ValueError as exc:
             messagebox.showerror("Processing options", str(exc))
             return
-        processor = self._get_processor()
+        try:
+            processor = self._get_processor()
+        except RuntimeError as exc:
+            messagebox.showerror("Fiji / ImageJ executable",
+                                 f"{exc}\nChoose the launcher inside the Fiji installation folder.")
+            return
         args = dict(
             base_path=base_path,
             keyword=keyword_input,
@@ -2604,13 +2630,10 @@ class FijiProcessorGUI:
         raise ValueError(f"Unsupported macro mode: {mode}")
 
     def _get_processor(self) -> CoreProcessor:
-        if self._processor is None:
-            fiji_path = self.fiji_path_var.get().strip() or None
+        fiji_path = self.fiji_path_var.get().strip() or None
+        if self._processor is None or (fiji_path and self._processor.fiji_path != fiji_path):
             self._processor = CoreProcessor(fiji_path=fiji_path)
-        else:
-            fiji_path = self.fiji_path_var.get().strip() or None
-            if fiji_path:
-                self._processor.fiji_path = fiji_path
+        self.fiji_path_var.set(self._processor.fiji_path)
         return self._processor
 
     def _set_running(self, running: bool) -> None:

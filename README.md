@@ -8,14 +8,20 @@ images plus measurement summaries.
 Fiji is preferred over plain ImageJ because the bundled workflows often rely on
 Bio-Formats and Fiji plugins.
 
-## Download version 1.1.0
+## Download version 1.1.1
 
 | Platform | Installer |
 | --- | --- |
-| Windows x64 | [Download the Windows installer (.exe)](https://github.com/CoolMage/Fiji_Automated_Base_Analysis/releases/download/v1.1.0/Fiji-Automated-Base-Analysis-1.1.0-Setup-x64.exe) |
-| macOS on Apple Silicon | [Download the macOS disk image (.dmg)](https://github.com/CoolMage/Fiji_Automated_Base_Analysis/releases/download/v1.1.0/Fiji-Automated-Base-Analysis-1.1.0-macOS-arm64.dmg) |
+| Windows x64 | [Download the Windows installer (.exe)](https://github.com/CoolMage/Fiji_Automated_Base_Analysis/releases/download/v1.1.1/Fiji-Automated-Base-Analysis-1.1.1-Setup-x64.exe) |
+| macOS on Apple Silicon | [Download the macOS disk image (.dmg)](https://github.com/CoolMage/Fiji_Automated_Base_Analysis/releases/download/v1.1.1/Fiji-Automated-Base-Analysis-1.1.1-macOS-arm64.dmg) |
 
 The installers include Python and Tk. Install [Fiji](https://fiji.sc/) separately.
+
+For a single multichannel TIFF projection per input, select **Macro configuration →
+Use bundled library macro → save_mip → Save**. This turns on **Save processed images**
+and selects the **MIP** output folder. For **Fiji / ImageJ executable**, choose
+the launcher inside your extracted Fiji installation, such as `fiji-windows-x64.exe`
+or `ImageJ-win64.exe`.
 
 ## Features
 
