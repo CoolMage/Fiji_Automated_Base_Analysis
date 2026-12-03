@@ -1,4 +1,4 @@
-# Fiji Document Processor
+# Fiji Automated Base Analysis
 
 Batch automation for Fiji/ImageJ microscopy workflows. The program scans a
 folder tree, selects images by filename keywords, optionally loads matching ROI
@@ -7,6 +7,15 @@ images plus measurement summaries.
 
 Fiji is preferred over plain ImageJ because the bundled workflows often rely on
 Bio-Formats and Fiji plugins.
+
+## Download version 1.1.0
+
+| Platform | Installer |
+| --- | --- |
+| Windows x64 | [Download the Windows installer (.exe)](https://github.com/CoolMage/Fiji_Automated_Base_Analysis/releases/download/v1.1.0/Fiji-Automated-Base-Analysis-1.1.0-Setup-x64.exe) |
+| macOS on Apple Silicon | [Download the macOS disk image (.dmg)](https://github.com/CoolMage/Fiji_Automated_Base_Analysis/releases/download/v1.1.0/Fiji-Automated-Base-Analysis-1.1.0-macOS-arm64.dmg) |
+
+The installers include Python and Tk. Install [Fiji](https://fiji.sc/) separately.
 
 ## Features
 
