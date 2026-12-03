@@ -40,6 +40,37 @@ Install Fiji from the official [Fiji website](https://fiji.sc/) and open it
 once so it can finish its first-run setup and plugin updates. If the program
 cannot find Fiji automatically, pass the executable path with `--fiji-path`.
 
+### Desktop installers
+
+The Windows x64 setup wizard installs the GUI for the current user, adds a
+Start menu shortcut, and offers a desktop shortcut. On macOS, open the DMG
+for your processor and drag **Fiji Automated Base Analysis** to **Applications**.
+Both desktop installers include Python, Tk, and the universal macro library.
+Install Fiji separately and select it in **Required setup** on the first run.
+
+The **Settings** window manages the installed desktop application. Windows
+uses its registered Inno Setup uninstaller. On macOS, uninstall moves the
+app to the Trash. The update checker selects the release installer for the
+running platform and verifies its SHA-256 digest before installation.
+
+To build a desktop installer, use Python 3.12 with Tk on the target OS and
+run the following commands in the repository root:
+
+```sh
+python -m pip install "pyinstaller>=6.12,<7" certifi
+python -m PyInstaller --noconfirm packaging/desktop.spec
+```
+
+On macOS, run `bash packaging/macos/make_dmg.sh`. On Windows with Inno
+Setup 6 installed, pass the package version as `/DAppVersion` to ISCC
+when compiling `packaging/windows/FijiAutomatedBaseAnalysis.iss`. Output
+is written to `release/`. The Desktop installers workflow also builds both
+packages and exercises installation and removal on a clean Windows runner.
+Attach its installer artifacts to the corresponding GitHub release to make
+them available in Settings.
+
+### Running from source
+
 ### Windows
 
 1. Install Python 3.10+ and enable "Add python.exe to PATH" during setup.
@@ -158,6 +189,41 @@ layout such as `~/Documents/Fiji.app` and
 On Linux, directory selection uses `zenity` or `kdialog` when available and
 falls back to Tk's built-in file picker.
 
+## Application settings
+
+Open **Settings** in the main window to see the installed version. **Check for
+updates** checks the latest stable GitHub release. When a newer version is
+available, choose **Install update** and reopen the program when prompted.
+Source ZIP installations update in place. Git checkouts use a fast-forward
+merge and require local edits to be committed or stashed. A package installed
+with pip is managed through its Python interpreter.
+
+**Uninstall application** asks for confirmation and removes application files.
+In a source installation, locally edited files are kept. Fiji, Python, the
+virtual environment, images, ROIs, and analysis results remain on disk.
+
+For maintainers, set the package version in `fiji_automated_analysis/__init__.py`,
+stage the intended release files, run `python scripts/build_application_manifest.py`,
+and include `application-files.json` in the tagged commit before publishing a
+GitHub release named, for example, `v1.2.0`.
+
+## Universal macros
+
+Choose **Macro configuration → Library macro**. For a Z projection of each
+channel use `create_mip_per_channel`. Use `measure_full_image_per_channel`
+for whole-field measurements or `measure_rois_per_channel` for one row per
+channel and ROI. Supply a matching `.roi` file for a single region or a
+matching ROI-set `.zip` for several. The corresponding projection workflows
+are `measure_mip_full_image_per_channel` and `measure_mip_rois_per_channel`.
+The library also includes configurable thresholding, particle analysis and 3D
+mask measurements. Run `python main.py --list-macros` for the complete list.
+
+The 14 retired presets, including LFB and Iba1/CD206/CD86, are available in
+[the macro archive](history/macros). To reuse one, open its `.ijm` file in
+Macro configuration or pass the path to `--macro-file`. The
+[original registry and profiles](https://github.com/CoolMage/Fiji_Automated_Base_Analysis/tree/a3f62d0963c94f3d55f50972aeb6a74e46b27774/fiji_automated_analysis/macros_lib)
+remain available for reproducing previous workflows.
+
 ## Verify Setup
 
 Run these from the project folder after installation:
@@ -201,7 +267,7 @@ Run a bundled macro on matching files:
 
 ```bash
 python main.py /data/study --keyword Control \
-  --macro-library measure_matching_roi_per_channel_after_mip \
+  --macro-library measure_mip_rois_per_channel \
   --apply-roi --save-measurements
 ```
 
@@ -321,7 +387,7 @@ Run deconvolution with one PSF TIFF Z-stack per image channel:
 
 ```bash
 python main.py /data/study --keyword Control \
-  --macro-library measure_matching_roi_per_channel_after_mip \
+  --macro-library measure_mip_rois_per_channel \
   --deconvolve \
   --psf /data/psf/C1.tif \
   --psf /data/psf/C2.tif

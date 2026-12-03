@@ -24,20 +24,20 @@ Ext.openImagePlus(inputPath);
 run("Split Channels");
 titles = getList("image.titles");
 redTitle = "";
-for (i = 0; i < titles.length; i++) {{
-    if (startsWith(titles[i], redChannelPrefix)) {{
+for (i = 0; i < titles.length; i++) {
+    if (startsWith(titles[i], redChannelPrefix)) {
         redTitle = titles[i];
         break;
-    }}
-}}
+    }
+}
 if (redTitle == "") redTitle = titles[0];
 
-for (i = 0; i < titles.length; i++) {{
-    if (titles[i] != redTitle) {{
+for (i = 0; i < titles.length; i++) {
+    if (titles[i] != redTitle) {
         selectWindow(titles[i]);
         run("Close");
-    }}
-}}
+    }
+}
 
 selectWindow(redTitle);
 rename(workingTitle);
@@ -49,16 +49,16 @@ setThreshold(thresholdLow, thresholdHigh);
 roiManager("Reset");
 {roi_manager_open_block}
 roiCount = roiManager("count");
-if (roiCount == 0 && createFullImageRoiWhenMissing) {{
+if (roiCount == 0 && createFullImageRoiWhenMissing) {
     getDimensions(w, h, c, s, f);
     makeRectangle(0, 0, w, h);
     roiManager("Add");
     roiCount = 1;
-}}
+}
 
 // --- Measure every ROI ---
 run("Set Measurements...", measurementsOptions);
-for (r = 0; r < roiCount; r++) {{
+for (r = 0; r < roiCount; r++) {
     roiManager("Select", r);
     roiName = call("ij.plugin.frame.RoiManager.getName", r);
     if (roiName == "" || roiName == "null") roiName = "ROI_" + (r + 1);
@@ -66,14 +66,14 @@ for (r = 0; r < roiCount; r++) {{
     before = nResults;
     run("Measure");
     after = nResults;
-    for (k = before; k < after; k++) {{
+    for (k = before; k < after; k++) {
         setResult("Document", k, documentLabel);
         setResult("ROI", k, roiName);
         setResult("ThresholdLow", k, thresholdLow);
         setResult("ThresholdHigh", k, thresholdHigh);
-    }}
+    }
     updateResults();
-}}
+}
 
 // --- Save results ---
 if (resultsPath == "" || resultsPath == "null") resultsPath = fallbackResultsPath;

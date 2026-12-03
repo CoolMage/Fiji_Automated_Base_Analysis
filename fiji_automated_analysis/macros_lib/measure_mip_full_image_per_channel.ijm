@@ -36,7 +36,8 @@ rename(outputStem + "_MIP");
 if (saveMipImage) saveAs("Tiff", mipPath);
 
 // --- Split projected channels and measure ---
-run("Split Channels");
+getDimensions(width, height, channels, slices, frames);
+if (channels > 1 || bitDepth == 24) run("Split Channels");
 channelTitles = getList("image.titles");
 run("Set Measurements...", measurementsOptions);
 run("Select None");

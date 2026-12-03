@@ -22,7 +22,8 @@ Ext.openImagePlus(inputPath);
 
 // --- Split and save channels ---
 if (!File.exists(outputDir)) File.makeDirectory(outputDir);
-run("Split Channels");
+getDimensions(width, height, channels, slices, frames);
+if (channels > 1 || bitDepth == 24) run("Split Channels");
 channelTitles = getList("image.titles");
 
 for (i = 0; i < channelTitles.length; i++) {

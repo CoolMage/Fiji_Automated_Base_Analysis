@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fiji_automated_analysis.macros_lib import MACROS_LIB
 from fiji_automated_analysis.utils.general.macro_builder import ImageData, MacroBuilder
 
@@ -5,15 +7,12 @@ from fiji_automated_analysis.utils.general.macro_builder import ImageData, Macro
 MACRO_NAME = "measure_iba1_cd206_cd86_3d_colocalization"
 
 
-def test_iba1_cd206_cd86_macro_is_registered_with_outputs() -> None:
-    macro = MACROS_LIB[MACRO_NAME]
-    profile = MACROS_LIB.get_profile(MACRO_NAME)
+ARCHIVED = Path(__file__).resolve().parents[1] / "history" / "macros" / (MACRO_NAME + ".ijm")
 
-    assert profile is not None
-    assert profile.apply_roi_templates is True
-    assert profile.save_processed_images is True
-    assert profile.save_measurement_csv is True
-    assert profile.generate_measurement_summary is True
+
+def test_iba1_cd206_cd86_macro_is_archived() -> None:
+    assert MACRO_NAME not in MACROS_LIB
+    macro = ARCHIVED.read_text(encoding="utf-8")
 
     assert 'iba1Channel = 1;' in macro
     assert 'cd206Channel = 2;' in macro
@@ -29,7 +28,7 @@ def test_iba1_cd206_cd86_macro_is_registered_with_outputs() -> None:
 
 def test_iba1_cd206_cd86_macro_formats_project_placeholders() -> None:
     macro = MacroBuilder().build_macro(
-        MACROS_LIB[MACRO_NAME],
+        ARCHIVED.read_text(encoding="utf-8"),
         ImageData(
             input_path="/converted/input.ims",
             output_path="/converted/processed/output.tif",

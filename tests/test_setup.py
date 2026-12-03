@@ -414,7 +414,7 @@ def test_all_library_macros_format_without_escaped_block_braces() -> None:
 
 
 def test_base_macro_library_contains_generic_templates() -> None:
-    assert BASE_MACRO_NAMES.issubset(MACROS_LIB.keys())
+    assert BASE_MACRO_NAMES == set(MACROS_LIB)
 
 
 def test_all_library_macros_have_headers_and_gui_profiles() -> None:
@@ -474,31 +474,10 @@ def test_base_macro_templates_include_expected_fiji_operations() -> None:
             assert snippet in macro_code, (macro_name, snippet)
 
 
-def test_rgb_mip_macro_maps_channels_and_saves_tiff() -> None:
-    macro_name = "create_rgb_mip_blue_green_red"
-    macro_code = MACROS_LIB[macro_name]
-    profile = MACROS_LIB.get_profile(macro_name)
-
-    assert 'run("Arrange Channels...", "new=134");' in macro_code
-    assert 'run("Z Project...", "projection=[" + projectionMethod + "]");' in macro_code
-    assert 'fileOutputDir = outputDir + outputStem + outputSuffix;' in macro_code
-    assert '"c1=[" + blueSource + "] "' in macro_code
-    assert '+ "c2=[" + greenSource + "] "' in macro_code
-    assert '+ "c3=[" + redSource + "] create"' in macro_code
-    assert 'Stack.setDisplayMode("composite");' in macro_code
-    assert 'outputStem + blueSuffix + ".tif"' in macro_code
-    assert 'outputStem + greenSuffix + ".tif"' in macro_code
-    assert 'outputStem + redSuffix + ".tif"' in macro_code
-    assert "blueSource = getTitle();" in macro_code
-    assert "greenSource = getTitle();" in macro_code
-    assert "redSource = getTitle();" in macro_code
-    assert (
-        'saveAs("Tiff", fileOutputDir + "/" + outputStem + outputSuffix + ".tif");'
-        in macro_code
-    )
-    assert profile is not None
-    assert profile.save_processed_images is True
-    assert profile.save_measurement_csv is False
+def test_rgb_mip_channel_mapping_is_configurable() -> None:
+    macro = MACROS_LIB["create_rgb_mip"]
+    for color in ("Blue", "Green", "Red"):
+        assert f"channelTitleByIndex(channelTitles, source{color}Channel)" in macro
 
 
 def test_cli_resolves_only_complete_code_or_library(tmp_path) -> None:

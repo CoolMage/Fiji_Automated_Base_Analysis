@@ -99,7 +99,7 @@ random intercept for rat.
 
 ## Run
 
-Select the library macro
+Open the archived macro file
 `measure_iba1_cd206_cd86_3d_colocalization`, enable processed-image and
 measurement output, and optionally provide matching ROI files.
 
@@ -108,7 +108,7 @@ CLI example:
 ```bash
 python main.py "/path/to/Deconvol" \
   --keyword Iba1_CD206_CD86 \
-  --macro-library measure_iba1_cd206_cd86_3d_colocalization \
+  --macro-file history/macros/measure_iba1_cd206_cd86_3d_colocalization.ijm \
   --save-processed \
   --save-measurements
 ```

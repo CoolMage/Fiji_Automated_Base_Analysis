@@ -19,6 +19,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, messagebox
 from tkinter import scrolledtext
 
+from fiji_automated_analysis.settings import SettingsDialog
 from fiji_automated_analysis.config import FileConfig
 from fiji_automated_analysis.core_processor import CoreProcessor, ProcessingOptions
 from fiji_automated_analysis.macros_lib import MACROS_LIB
@@ -368,6 +369,10 @@ class FijiProcessorGUI:
             if platform.system().lower() == "linux"
             else {}
         )
+        icon_path = Path(__file__).parent / "assets" / "savvykit.png"
+        if icon_path.is_file():
+            self._window_icon = tk.PhotoImage(file=str(icon_path))
+            self.root.iconphoto(True, self._window_icon)
         self.root.title("Fiji Automated Base Analysis")
         self._set_window_geometry(self.root, 900, 650)
 
@@ -507,6 +512,10 @@ class FijiProcessorGUI:
 
         header_frame = tk.Frame(main_frame)
         header_frame.pack(fill=tk.X, expand=False, pady=(0, 12))
+        self.settings_button = tk.Button(
+            header_frame, text="Settings", command=lambda: SettingsDialog(self.root)
+        )
+        self.settings_button.pack(side=tk.RIGHT, anchor="n")
         tk.Label(
             header_frame,
             text="Fiji Automated Base Analysis",
@@ -2606,7 +2615,7 @@ class FijiProcessorGUI:
 
     def _set_running(self, running: bool) -> None:
         state = tk.DISABLED if running else tk.NORMAL
-        for widget in (self.run_button, self.validate_button):
+        for widget in (self.run_button, self.validate_button, self.settings_button):
             widget.configure(state=state)
         # Stop button enabled only while running
         self.stop_button.configure(state=(tk.NORMAL if running else tk.DISABLED))

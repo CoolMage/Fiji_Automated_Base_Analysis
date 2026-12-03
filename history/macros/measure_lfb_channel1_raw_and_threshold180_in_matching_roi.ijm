@@ -40,42 +40,42 @@ Ext.openImagePlus(inputPath);
 run("Split Channels");
 titles = getList("image.titles");
 firstChannelTitle = "";
-for (i = 0; i < titles.length; i++) {{
-    if (startsWith(titles[i], firstChannelPrefix)) {{
+for (i = 0; i < titles.length; i++) {
+    if (startsWith(titles[i], firstChannelPrefix)) {
         firstChannelTitle = titles[i];
         break;
-    }}
-}}
+    }
+}
 if (firstChannelTitle == "" && titles.length > 0) firstChannelTitle = titles[0];
 
-if (firstChannelTitle == "") {{
+if (firstChannelTitle == "") {
     print("WARN: Split Channels did not produce any channel images for " + documentLabel);
     continueProcessing = false;
-}}
+}
 
-if (continueProcessing) {{
-    if (outputDir == "" || outputDir == "null" || outputDir == "/") {{
+if (continueProcessing) {
+    if (outputDir == "" || outputDir == "null" || outputDir == "/") {
         outputDir = fallbackOutputDir;
-    }}
+    }
     if (!File.exists(outputDir)) File.makeDirectory(outputDir);
 
-    for (i = 0; i < titles.length; i++) {{
-        if (titles[i] != firstChannelTitle) {{
+    for (i = 0; i < titles.length; i++) {
+        if (titles[i] != firstChannelTitle) {
             selectWindow(titles[i]);
             run("Close");
-        }}
-    }}
+        }
+    }
 
     selectWindow(firstChannelTitle);
     rename(workingTitle);
-}}
+}
 
 // --- Load the ROI with the same name as the file ---
-if (continueProcessing) {{
+if (continueProcessing) {
     roiManager("Reset");
-    if (explicitRoiList != "") {{
+    if (explicitRoiList != "") {
     {roi_manager_open_block}
-    }} else {{
+    } else {
         roiZipRaw = imageDir + documentLabel + ".zip";
         roiRoiRaw = imageDir + documentLabel + ".roi";
         roiZipRoiSetRaw = imageDir + "RoiSet_" + documentLabel + ".zip";
@@ -84,50 +84,50 @@ if (continueProcessing) {{
         roiZipRoiSetNormalized = imageDir + "RoiSet_" + normalizedDocumentLabel + ".zip";
         roiRoiWithExtension = imageDir + documentFilename + ".roi";
 
-        if (File.exists(roiZipRaw)) {{
+        if (File.exists(roiZipRaw)) {
             roiManager("Open", roiZipRaw);
-        }} else if (File.exists(roiRoiRaw)) {{
+        } else if (File.exists(roiRoiRaw)) {
             roiManager("Open", roiRoiRaw);
-        }} else if (File.exists(roiZipRoiSetRaw)) {{
+        } else if (File.exists(roiZipRoiSetRaw)) {
             roiManager("Open", roiZipRoiSetRaw);
-        }} else if (File.exists(roiZipNormalized)) {{
+        } else if (File.exists(roiZipNormalized)) {
             roiManager("Open", roiZipNormalized);
-        }} else if (File.exists(roiRoiNormalized)) {{
+        } else if (File.exists(roiRoiNormalized)) {
             roiManager("Open", roiRoiNormalized);
-        }} else if (File.exists(roiZipRoiSetNormalized)) {{
+        } else if (File.exists(roiZipRoiSetNormalized)) {
             roiManager("Open", roiZipRoiSetNormalized);
-        }} else if (File.exists(roiRoiWithExtension)) {{
+        } else if (File.exists(roiRoiWithExtension)) {
             roiManager("Open", roiRoiWithExtension);
-        }} else {{
+        } else {
             print("WARN: ROI file not found for image: " + documentLabel);
             continueProcessing = false;
-        }}
-    }}
-}}
+        }
+    }
+}
 
-if (continueProcessing && roiManager("count") == 0) {{
+if (continueProcessing && roiManager("count") == 0) {
     print("WARN: No ROIs loaded; measurements were not written.");
     continueProcessing = false;
-}}
+}
 
-if (continueProcessing) {{
-    if (roiManager("count") > 1) {{
-        for (i = 0; i < roiManager("count"); i++) {{
+if (continueProcessing) {
+    if (roiManager("count") > 1) {
+        for (i = 0; i < roiManager("count"); i++) {
             roiName = call("ij.plugin.frame.RoiManager.getName", i);
-            if (roiName == documentLabel || roiName == normalizedDocumentLabel) {{
+            if (roiName == documentLabel || roiName == normalizedDocumentLabel) {
                 matchingRoiIndex = i;
                 break;
-            }}
-        }}
-    }}
+            }
+        }
+    }
 
     roiManager("Select", matchingRoiIndex);
     matchingRoiName = call("ij.plugin.frame.RoiManager.getName", matchingRoiIndex);
     if (matchingRoiName == "" || matchingRoiName == "null") matchingRoiName = documentLabel;
-}}
+}
 
 // --- Measure the raw channel-1 intensity inside the ROI ---
-if (continueProcessing) {{
+if (continueProcessing) {
     selectWindow(workingTitle);
     roiManager("Select", matchingRoiIndex);
     run("Clear Results");
@@ -137,18 +137,18 @@ if (continueProcessing) {{
     run("Measure");
     after = nResults;
 
-    for (r = before; r < after; r++) {{
+    for (r = before; r < after; r++) {
         setResult("Channel", r, channelLabelRaw);
         setResult("Document", r, documentLabel);
         setResult("ROI", r, matchingRoiName);
         setResult("Scope", r, "RawROI");
         setResult("MeasurementType", r, measurementTypeRaw);
-    }}
+    }
     updateResults();
-}}
+}
 
 // --- Apply threshold 180..255, convert to mask, and measure the same ROI again ---
-if (continueProcessing) {{
+if (continueProcessing) {
     selectWindow(workingTitle);
     roiManager("Select", matchingRoiIndex);
     setThreshold(thresholdLow, thresholdHigh);
@@ -174,7 +174,7 @@ if (continueProcessing) {{
     run("Measure");
     after = nResults;
 
-    for (r = before; r < after; r++) {{
+    for (r = before; r < after; r++) {
         setResult("Channel", r, channelLabelThresholded);
         setResult("Document", r, documentLabel);
         setResult("ROI", r, matchingRoiName);
@@ -182,22 +182,22 @@ if (continueProcessing) {{
         setResult("MeasurementType", r, measurementTypeThresholded);
         setResult("ThresholdLow", r, thresholdLow);
         setResult("ThresholdHigh", r, thresholdHigh);
-    }}
+    }
     updateResults();
 
-    if (saveThresholdMask) {{
+    if (saveThresholdMask) {
         saveAs("Tiff", outputDir + documentLabel + "_C1_threshold180_mask.tif");
-    }}
+    }
     run("Close");
     selectWindow(workingTitle);
     resetThreshold();
-}}
+}
 
 // --- Save results ---
-if (continueProcessing) {{
+if (continueProcessing) {
     if (resultsPath == "" || resultsPath == "null") resultsPath = fallbackResultsPath;
     saveAs("Results", resultsPath);
-}}
+}
 
 if (closeAllWhenDone) run("Close All");
 if (quitWhenDone) run("Quit");

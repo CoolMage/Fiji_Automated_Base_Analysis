@@ -47,7 +47,7 @@ def main() -> None:
     processor = build_processor()
     options = build_options()
 
-    macro_code = MACROS_LIB["measure_matching_roi_per_channel_after_mip"]
+    macro_code = MACROS_LIB["measure_mip_rois_per_channel"]
 
     result = processor.process_documents(
         base_path=str(base_path),

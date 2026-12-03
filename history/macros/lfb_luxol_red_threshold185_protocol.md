@@ -2,7 +2,7 @@
 
 ## Macro file
 
-- `examples/macros_lib/lfb_luxol_red_threshold185_macro.ijm`
+- `history/macros/measure_lfb_red_channel_in_rois.ijm`
 
 ## What the macro does
 
@@ -35,7 +35,7 @@ Use `main.py` with:
 - `--apply-roi`
 - `--save-measurements`
 - custom macro content from:
-  - `examples/macros_lib/lfb_luxol_red_threshold185_macro.ijm`
+  - `history/macros/measure_lfb_red_channel_in_rois.ijm`
 
 Recommended ROI template for your dataset:
 
@@ -52,7 +52,7 @@ python main.py "/Volumes/T7_Shield/Luxol" \
   --keyword Exp --keyword Control \
   --apply-roi --roi-template "{name}.roi" \
   --save-measurements \
-  --macro-file examples/macros_lib/lfb_luxol_red_threshold185_macro.ijm
+  --macro-file history/macros/measure_lfb_red_channel_in_rois.ijm
 ```
 
 ## Notes

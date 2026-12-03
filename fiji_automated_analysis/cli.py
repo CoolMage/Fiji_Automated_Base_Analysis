@@ -96,7 +96,7 @@ def _build_parser() -> argparse.ArgumentParser:
   python main.py /data/study --keyword Exp
   python main.py /data/study --keyword Control --macro-file analysis.ijm
   python main.py /data/study --keyword Control \
-      --macro-library measure_matching_roi_per_channel_after_mip --apply-roi
+      --macro-library measure_mip_rois_per_channel --apply-roi
         """,
     )
 

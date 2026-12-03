@@ -79,7 +79,8 @@ if (continueProcessing && roiManager("count") == 0) {
 // --- Split projected channels and measure every ROI ---
 if (continueProcessing) {
     run("Select None");
-    run("Split Channels");
+    getDimensions(width, height, channels, slices, frames);
+    if (channels > 1 || bitDepth == 24) run("Split Channels");
     channelTitles = getList("image.titles");
     run("Set Measurements...", measurementsOptions);
 

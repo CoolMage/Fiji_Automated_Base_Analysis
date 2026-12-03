@@ -3,6 +3,8 @@ Setup script for Fiji Automated Analysis Tool
 """
 
 from setuptools import setup, find_packages
+from pathlib import Path
+from runpy import run_path
 
 # Read the README file
 def read_readme():
@@ -16,7 +18,7 @@ def read_requirements():
 
 setup(
     name="fiji-automated-analysis",
-    version="1.0.0",
+    version=run_path(str(Path(__file__).parent / "fiji_automated_analysis" / "__init__.py"))["__version__"],
     author="Your Name",
     author_email="your.email@example.com",
     description="Universal Fiji Automated Analysis Tool for cross-platform image processing",
@@ -26,6 +28,7 @@ setup(
     packages=find_packages(),
     include_package_data=True,
     package_data={
+        "fiji_automated_analysis": ["assets/savvykit.png"],
         "fiji_automated_analysis.macros_lib": ["*.ijm", "*.md"],
     },
     classifiers=[
