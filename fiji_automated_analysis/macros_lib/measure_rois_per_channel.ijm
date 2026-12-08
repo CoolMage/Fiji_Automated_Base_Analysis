@@ -2,15 +2,24 @@
 //
 // Use this macro as the basic ROI intensity/area workflow for 2D images or
 // already-projected inputs.
-// Inputs: one Bio-Formats-readable image and optional ROI files matched by the
+// Inputs: one Bio-Formats-readable image and ROI files matched by the
 // runner or by same-name ROI lookup.
 // Outputs: one Results CSV with one row per channel and ROI.
 // Limitations: no Z projection is applied; use measure_mip_rois_per_channel for
 // 3D stacks that should be collapsed before measurement.
 //
+// Method: Apply every matched ROI to each channel and record one measurement row per ROI and channel.
+//
 // --- Editable parameters ---
-// Summary choices: off, combined, slice, animal, both.
+// Batch summary: off = per-image tables only; combined = pool rows.
+// slice, animal or both also add the corresponding mean tables.
 // @faba summary = combined
+measurementsOptions = "area mean standard min max integrated median area_fraction perimeter feret shape redirect=None decimal=3"; // ImageJ Set Measurements options for the output table.
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 imageDir = "{img_dir_fiji_slash}";
 resultsPath = "{out_csv}";
@@ -18,10 +27,6 @@ documentLabel = "{file_stem_raw}";
 normalizedDocumentLabel = "{file_stem}";
 documentFilename = "{document_filename_raw}";
 explicitRoiList = "{roi_paths_joined}";
-measurementsOptions = "area mean standard min max integrated median area_fraction perimeter feret shape redirect=None decimal=3";
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 continueProcessing = true;
 

@@ -8,7 +8,8 @@ from fiji_automated_analysis.macros_lib import MACROS_LIB
 
 
 @pytest.mark.skipif(not os.environ.get("FIJI_TEST_LAUNCHER"), reason="requires local Fiji")
-def test_auto_depth_projects_only_the_retained_interval(tmp_path):
+@pytest.mark.parametrize("separate", [False, True])
+def test_auto_depth_projects_only_the_retained_interval(tmp_path, separate):
     np = pytest.importorskip("numpy")
     tifffile = pytest.importorskip("tifffile")
     inputs = []
@@ -27,13 +28,19 @@ def test_auto_depth_projects_only_the_retained_interval(tmp_path):
 
     processor = CoreProcessor(os.environ["FIJI_TEST_LAUNCHER"])
     macro = MACROS_LIB["save_mip"].replace("z-depth = off", "z-depth = auto")
+    if separate:
+        macro = macro.replace("saveChannelsSeparately = false;", "saveChannelsSeparately = true;")
     result = processor.process_documents(str(tmp_path), "sample", macro, verbose=False)
     assert result["success"], result
+    folder = tmp_path / "Processed_Files"
+    assert len(list(folder.glob("*.tif"))) == (4 if separate else 2)
     for source, start in zip(inputs, (0, 2)):
         depth = source.shape[1]
-        path = tmp_path / "Processed_Files" / f"sample{depth}_processed.tif"
-        with tifffile.TiffFile(path) as output:
-            assert output.series[0].axes == "TCYX"
-            assert output.series[0].dtype == source.dtype
-            assert np.array_equal(output.asarray(), source[:, start:start+3].max(axis=1))
-            assert f"MIP source Z: {start+1}-{start+3} of {depth}" in output.imagej_metadata["Info"]
+        mip = source[:, start:start+3].max(axis=1)
+        exports = [(f"_C{c+1}", mip[:, c], "TYX") for c in range(2)] if separate else [("", mip, "TCYX")]
+        for suffix, expected, axes in exports:
+            with tifffile.TiffFile(folder / f"sample{depth}_processed{suffix}.tif") as output:
+                assert output.series[0].axes == axes
+                assert output.series[0].dtype == source.dtype
+                assert np.array_equal(output.asarray(), expected)
+                assert f"MIP source Z: {start+1}-{start+3} of {depth}" in output.imagej_metadata["Info"]

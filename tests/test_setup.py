@@ -32,7 +32,6 @@ BASE_MACRO_NAMES = {
     "save_mip",
     "measure_z_intensity_profile",
     "export_selected_channel_stack",
-    "create_mip_per_channel",
     "create_rgb_mip",
     "export_channel_mip_with_display_range",
     "measure_full_image_per_channel",
@@ -440,6 +439,9 @@ def test_all_library_macros_have_headers_and_gui_profiles() -> None:
         )
 
         assert first_nonempty_line.startswith("//"), macro_name
+        description, settings = macro_code.split("// --- Editable parameters ---")
+        assert all(label in description for label in ("// Inputs:", "// Outputs:", "// Method:")), macro_name
+        assert "// --- Runner paths and labels ---" in settings, macro_name
         assert MACROS_LIB.get_profile(macro_name) is not None, macro_name
 
 
@@ -680,3 +682,10 @@ def test_saved_launcher_revalidated(tmp_path, monkeypatch):
     assert gui._saved_launcher() == str(path)
     path.unlink()
     assert gui._saved_launcher() == ""
+
+
+def test_legacy_per_channel_name_selects_split_export_without_listing_another_macro():
+    legacy = MACROS_LIB["create_mip_per_channel"]
+    assert legacy == MACROS_LIB["save_mip"].replace("saveChannelsSeparately = false;",
+                                                   "saveChannelsSeparately = true;")
+    assert "create_mip_per_channel" not in list(MACROS_LIB)

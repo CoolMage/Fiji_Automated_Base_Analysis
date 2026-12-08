@@ -7,15 +7,20 @@
 // and whole-stack intensity statistics.
 // Limitations: this macro does not validate biological channel identities.
 //
+// Method: Read the image dimensions and calibration, then compute whole-stack intensity statistics.
+//
 // --- Editable parameters ---
-// Summary choices: off, combined, slice, animal, both.
+// Batch summary: off = per-image tables only; combined = pool rows.
+// slice, animal or both also add the corresponding mean tables.
 // @faba summary = off
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 resultsPath = "{out_csv}";
 documentLabel = "{file_stem_raw}";
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 // --- Open image and collect metadata ---
 if (batchModeEnabled) setBatchMode(true);

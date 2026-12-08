@@ -3,16 +3,38 @@
 // Use this macro for a complete segmentation workflow: selected-channel MIP,
 // parent ROI area fraction, cropped/cleared QC image, threshold mask, particle
 // ROI export, and particle measurements.
-// Inputs: one Bio-Formats-readable multichannel stack, optional matching ROI
+// Inputs: one Bio-Formats-readable multichannel stack, matching ROI
 // files, and fixed threshold/particle settings.
 // Outputs: an area-fraction CSV, particle measurement CSV, cropped MIP TIFF,
 // threshold mask TIFF, and optional particle ROI zip.
 // Limitations: by default the first ROI is used; thresholds and ROI selection
 // must be locked before batch processing.
 //
+// Method: Project the selected channel, measure the threshold-positive ROI area and detect particles within the ROI.
+//
 // --- Editable parameters ---
-// Summary choices: off, combined, slice, animal, both.
+// Batch summary: off = per-image tables only; combined = pool rows.
+// slice, animal or both also add the corresponding mean tables.
 // @faba summary = combined
+matchingRoiIndex = 0; // Parent ROI index in ROI Manager, numbered from 0.
+targetChannelPosition = 2; // Source channel, numbered from 1.
+projectionMethod = "Max Intensity"; // ImageJ Z Project method, e.g. Max Intensity or Average Intensity.
+rollingBallRadiusPixels = 0; // Background subtraction radius in pixels. Set 0 to skip.
+blurSigma = 2; // Gaussian blur sigma in pixels. Set 0 to skip.
+thresholdLow = 500; // Inclusive lower intensity limit for the mask or measurement.
+thresholdHigh = 65535; // Inclusive upper intensity limit for the mask or measurement.
+particleSize = "25-Infinity"; // Accepted particle area range in squared image calibration units.
+particleCircularity = "0.00-1.00"; // Accepted circularity range, from 0 to 1.
+areaMeasurementsOptions = "area area_fraction limit redirect=None decimal=3"; // ImageJ Set Measurements options for threshold-positive area.
+particleMeasurementsOptions = "area mean standard min max integrated median perimeter feret shape redirect=None decimal=3"; // ImageJ Set Measurements options for detected particles.
+saveCroppedMip = true; // Export the cropped parent-ROI projection as TIFF.
+saveThresholdMask = true; // Export the thresholded mask as TIFF.
+saveParticleRois = true; // Export the detected particle outlines as an ROI ZIP.
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 imageDir = "{img_dir_fiji_slash}";
 outputDir = "{output_dir_fiji_slash}";
@@ -26,23 +48,6 @@ outputStem = "{file_stem}";
 areaFractionResultsPath = measurementsDir + outputStem + "_area_fraction.csv";
 particleResultsPath = resultsPath;
 particleRoiZipPath = outputDir + "RoiSet_" + outputStem + "_particles.zip";
-matchingRoiIndex = 0;
-targetChannelPosition = 2;
-projectionMethod = "Max Intensity";
-rollingBallRadiusPixels = 0;
-blurSigma = 2;
-thresholdLow = 500;
-thresholdHigh = 65535;
-particleSize = "25-Infinity";
-particleCircularity = "0.00-1.00";
-areaMeasurementsOptions = "area area_fraction limit redirect=None decimal=3";
-particleMeasurementsOptions = "area mean standard min max integrated median perimeter feret shape redirect=None decimal=3";
-saveCroppedMip = true;
-saveThresholdMask = true;
-saveParticleRois = true;
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 continueProcessing = true;
 matchingRoiName = documentLabel;

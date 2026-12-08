@@ -7,21 +7,26 @@
 // Limitations: thresholds must be calibrated once per acquisition/staining
 // batch and should not be tuned per image or group.
 //
+// Method: Apply the intensity limits to the selected channel and measure the threshold-positive field area.
+//
 // --- Editable parameters ---
-// Summary choices: off, combined, slice, animal, both.
+// Batch summary: off = per-image tables only; combined = pool rows.
+// slice, animal or both also add the corresponding mean tables.
 // @faba summary = combined
+targetChannelPosition = 2; // Source channel, numbered from 1.
+projectBeforeMeasure = false; // Project Z before measuring area.
+projectionMethod = "Max Intensity"; // ImageJ Z Project method, e.g. Max Intensity or Average Intensity.
+thresholdLow = 500; // Inclusive lower intensity limit for the mask or measurement.
+thresholdHigh = 65535; // Inclusive upper intensity limit for the mask or measurement.
+measurementsOptions = "area mean standard min max integrated median area_fraction limit redirect=None decimal=3"; // ImageJ Set Measurements options for the output table.
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 resultsPath = "{out_csv}";
 documentLabel = "{file_stem_raw}";
-targetChannelPosition = 2;
-projectBeforeMeasure = false;
-projectionMethod = "Max Intensity";
-thresholdLow = 500;
-thresholdHigh = 65535;
-measurementsOptions = "area mean standard min max integrated median area_fraction limit redirect=None decimal=3";
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 continueProcessing = true;
 

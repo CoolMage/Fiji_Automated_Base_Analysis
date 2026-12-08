@@ -7,9 +7,21 @@
 // Limitations: channel identity and the selected projection method must be
 // fixed before batch processing.
 //
+// Method: Project the selected channel along Z, then measure each matched ROI in that projection.
+//
 // --- Editable parameters ---
-// Summary choices: off, combined, slice, animal, both.
+// Batch summary: off = per-image tables only; combined = pool rows.
+// slice, animal or both also add the corresponding mean tables.
 // @faba summary = combined
+targetChannelPosition = 2; // Source channel, numbered from 1.
+projectionMethod = "Max Intensity"; // ImageJ Z Project method, e.g. Max Intensity or Average Intensity.
+measurementsOptions = "area mean standard min max integrated median area_fraction perimeter feret shape redirect=None decimal=3"; // ImageJ Set Measurements options for the output table.
+saveMipImage = false; // Also write the projection used for the measurements.
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 imageDir = "{img_dir_fiji_slash}";
 outputDir = "{output_dir_fiji_slash}";
@@ -18,14 +30,7 @@ documentLabel = "{file_stem_raw}";
 normalizedDocumentLabel = "{file_stem}";
 documentFilename = "{document_filename_raw}";
 explicitRoiList = "{roi_paths_joined}";
-targetChannelPosition = 2;
-projectionMethod = "Max Intensity";
-measurementsOptions = "area mean standard min max integrated median area_fraction perimeter feret shape redirect=None decimal=3";
-saveMipImage = false;
 mipPath = outputDir + "{file_stem}" + "_selected_channel_MIP.tif";
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 continueProcessing = true;
 

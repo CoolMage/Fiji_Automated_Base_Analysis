@@ -9,9 +9,29 @@
 // Limitations: this is an intensity-enrichment measurement, not a particle
 // count; the primary mask threshold and ring width must be fixed beforehand.
 //
+// Method: Compare the secondary-channel mean inside the primary mask with the mean in its surrounding ring.
+//
 // --- Editable parameters ---
-// Summary choices: off, combined, slice, animal, both.
+// Batch summary: off = per-image tables only; combined = pool rows.
+// slice, animal or both also add the corresponding mean tables.
 // @faba summary = combined
+useMatchingRois = true; // Set false for whole-field analysis even when ROI files exist.
+primaryChannel = 1; // One-based input channel index.
+secondaryChannel = 2; // One-based input channel index.
+primaryLabel = "Primary"; // Channel label used in the results table.
+secondaryLabel = "Secondary"; // Channel label used in the results table.
+primaryThresholdLow = 500; // Inclusive lower intensity limit for this channel.
+thresholdHigh = 65535; // Inclusive upper intensity limit for the mask or measurement.
+thresholdCalibration = "PILOT_VALUES_NOT_CONTROL_CALIBRATED"; // Description of the threshold calibration recorded in the results.
+rollingBallRadiusPixels = 0; // Background subtraction radius in pixels. Set 0 to skip.
+medianRadiusPixels = 0; // Median filter radius in pixels. Set 0 to skip.
+ringDilationsPixels = 5; // Number of one-pixel dilations used to form the surrounding ring.
+saveQcMips = true; // Export mask projections for visual inspection.
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 outputDir = "{output_dir_fiji_slash}";
 imageDir = "{img_dir_fiji_slash}";
@@ -20,21 +40,6 @@ documentLabel = "{file_stem_raw}";
 normalizedDocumentLabel = "{file_stem}";
 documentFilename = "{document_filename_raw}";
 explicitRoiList = "{roi_paths_joined}";
-useMatchingRois = true; // Set false for whole-field analysis even when ROI files exist.
-primaryChannel = 1;
-secondaryChannel = 2;
-primaryLabel = "Primary";
-secondaryLabel = "Secondary";
-primaryThresholdLow = 500;
-thresholdHigh = 65535;
-thresholdCalibration = "PILOT_VALUES_NOT_CONTROL_CALIBRATED";
-rollingBallRadiusPixels = 0;
-medianRadiusPixels = 0;
-ringDilationsPixels = 5;
-saveQcMips = true;
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 primaryCorrectedTitle = "ENRICH_PRIMARY_CORRECTED";
 secondaryCorrectedTitle = "ENRICH_SECONDARY_CORRECTED";

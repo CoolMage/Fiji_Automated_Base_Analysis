@@ -1,7 +1,14 @@
 // Export raw whole-plane intensities for each channel, Z slice and time point.
+// Inputs: one Bio-Formats-readable image or stack.
+// Outputs: one CSV with mean, minimum and maximum intensity per channel, Z and time point.
+// Method: Measure all pixels of each C/Z/T plane in raw intensity units, then write one row per plane.
+//
 // --- Editable parameters ---
-// Summary choices: off, combined, slice, animal, both.
+// Batch summary: off = per-image tables only; combined = pool rows.
+// slice, animal or both also add the corresponding mean tables.
 // @faba summary = off
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 resultsPath = "{out_csv}";
 

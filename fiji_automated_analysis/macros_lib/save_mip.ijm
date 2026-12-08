@@ -1,4 +1,10 @@
-// Save one quantitative, multichannel Z maximum-intensity projection as TIFF.
+// Project a fluorescence stack along Z for each channel and time point.
+// Inputs: one Bio-Formats-readable image per matched file.
+// Outputs: a multichannel TIFF or one TIFF per channel. Each records its source Z range.
+// Method: take the pixel-wise maximum over the same contiguous interval for every
+// channel and frame. With trimming enabled, average plane intensity over time,
+// combine the channel profiles and repeatedly remove the weaker end slice.
+// A single-Z image passes through with its time points intact.
 // --- Editable parameters ---
 // Common Z depth: off = full stack, auto = shortest matched stack,
 // or enter a positive number (e.g. 3). The runner checks every input first.
@@ -6,6 +12,10 @@
 // Equal weight per channel after scaling its Z profile to [0,1].
 // Set false to compare raw mean intensities in the source intensity units.
 balanceChannels = true;
+// false: one TIFF containing all channels. true: one TIFF per channel (_C1, _C2, ...).
+saveChannelsSeparately = false;
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 output = "{out_tiff}";
 
@@ -49,7 +59,7 @@ if (slices > 1) {
     if (frames > 1) options += " all";
     run("Z Project...", options);
 }
-setMetadata("Info", getMetadata("Info") + "\nMIP source Z: " + first + "-" + last + " of " + slices);
+info = getMetadata("Info") + "\nMIP source Z: " + first + "-" + last + " of " + slices;
 
 // An explicit ProcessingOptions instance may leave the output path empty.
 if (output == "") {
@@ -60,8 +70,33 @@ if (output == "") {
     output = folder + "/{file_stem_raw}_MIP.tif";
 }
 base = substring(output, 0, lengthOf(output) - 4);
-for (i = 2; File.exists(output); i++)
-    output = base + "_" + i + ".tif";
-saveAs("Tiff", output);
+if (saveChannelsSeparately) {
+    if (bitDepth == 24) run("Make Composite");
+    projectionID = getImageID();
+    getDimensions(w, h, channels, projectedZ, frames);
+    // Reserve a common basename for the whole set on repeated exports.
+    setBase = base;
+    for (i = 2; channelFilesExist(setBase, channels); i++)
+        setBase = base + "_" + i;
+    for (c = 1; c <= channels; c++) {
+        selectImage(projectionID);
+        if (channels > 1)
+            run("Duplicate...", "title=Channel duplicate channels=" + c + " slices=1 frames=1-" + frames);
+        setMetadata("Info", info + "\nSource channel: " + c);
+        saveAs("Tiff", setBase + "_C" + c + ".tif");
+        if (channels > 1) close();
+    }
+} else {
+    for (i = 2; File.exists(output); i++)
+        output = base + "_" + i + ".tif";
+    setMetadata("Info", info);
+    saveAs("Tiff", output);
+}
 run("Close All");
 run("Quit");
+
+function channelFilesExist(prefix, count) {
+    for (index = 1; index <= count; index++)
+        if (File.exists(prefix + "_C" + index + ".tif")) return true;
+    return false;
+}

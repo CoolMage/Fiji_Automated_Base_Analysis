@@ -3,26 +3,30 @@
 // Use this macro for visual QC or figure-preview exports when channels should
 // be mapped consistently to blue, green, and red display channels.
 // Inputs: one Bio-Formats-readable multichannel image.
-// Outputs: a composite MIP TIFF plus separate blue, green, and red source TIFFs.
+// Outputs: a composite MIP TIFF plus optional separate blue, green, and red source TIFFs.
 // Limitations: this is a visualization/QC macro, not a quantitative endpoint.
 //
+// Method: Project Z, map three source channels to blue, green and red, then merge the composite.
+//
 // --- Editable parameters ---
+projectionMethod = "Max Intensity"; // ImageJ Z Project method, e.g. Max Intensity or Average Intensity.
+sourceBlueChannel = 1; // One-based input channel index.
+sourceGreenChannel = 2; // One-based input channel index.
+sourceRedChannel = 3; // One-based input channel index.
+outputSuffix = "_MIP_RGB"; // Filename suffix for this export.
+blueSuffix = "_MIP_Blue"; // Filename suffix for this export.
+greenSuffix = "_MIP_Green"; // Filename suffix for this export.
+redSuffix = "_MIP_Red"; // Filename suffix for this export.
+saveSourceChannels = true; // Also export the three single-channel TIFFs.
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 outputDir = "{output_dir_fiji_slash}";
 fallbackOutputDir = "{img_dir_fiji_slash}";
 outputStem = "{file_stem}";
-projectionMethod = "Max Intensity";
-sourceBlueChannel = 1;
-sourceGreenChannel = 2;
-sourceRedChannel = 3;
-outputSuffix = "_MIP_RGB";
-blueSuffix = "_MIP_Blue";
-greenSuffix = "_MIP_Green";
-redSuffix = "_MIP_Red";
-saveSourceChannels = true; // Also export the three single-channel TIFFs.
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 function channelTitleByIndex(titles, channelIndex) {
     prefix = "C" + channelIndex + "-";

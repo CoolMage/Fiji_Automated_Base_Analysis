@@ -10,9 +10,34 @@
 // Limitations: this macro measures voxel co-occurrence, not cell counts or
 // object-level colocalization.
 //
+// Method: Threshold each channel in 3D and count positive voxels in the masks and their intersections.
+//
 // --- Editable parameters ---
-// Summary choices: off, combined, slice, animal, both.
+// Batch summary: off = per-image tables only; combined = pool rows.
+// slice, animal or both also add the corresponding mean tables.
 // @faba summary = combined
+useMatchingRois = true; // Set false for whole-field analysis even when ROI files exist.
+primaryChannel = 1; // One-based input channel index.
+secondaryChannel = 2; // One-based input channel index.
+tertiaryChannel = 3; // One-based input channel index.
+useTertiaryChannel = true; // Include the third mask in the overlap measurements.
+primaryLabel = "Primary"; // Channel label used in the results table.
+secondaryLabel = "Secondary"; // Channel label used in the results table.
+tertiaryLabel = "Tertiary"; // Channel label used in the results table.
+primaryThresholdLow = 500; // Inclusive lower intensity limit for this channel.
+secondaryThresholdLow = 500; // Inclusive lower intensity limit for this channel.
+tertiaryThresholdLow = 500; // Inclusive lower intensity limit for this channel.
+thresholdHigh = 65535; // Inclusive upper intensity limit for the mask or measurement.
+thresholdCalibration = "PILOT_VALUES_NOT_CONTROL_CALIBRATED"; // Description of the threshold calibration recorded in the results.
+rollingBallRadiusPixels = 0; // Background subtraction radius in pixels. Set 0 to skip.
+medianRadiusPixels = 0; // Median filter radius in pixels. Set 0 to skip.
+saveQcMips = true; // Export mask projections for visual inspection.
+saveFullMaskStacks = false; // Export the full 3D mask volumes.
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 outputDir = "{output_dir_fiji_slash}";
 imageDir = "{img_dir_fiji_slash}";
@@ -21,26 +46,6 @@ documentLabel = "{file_stem_raw}";
 normalizedDocumentLabel = "{file_stem}";
 documentFilename = "{document_filename_raw}";
 explicitRoiList = "{roi_paths_joined}";
-useMatchingRois = true; // Set false for whole-field analysis even when ROI files exist.
-primaryChannel = 1;
-secondaryChannel = 2;
-tertiaryChannel = 3;
-useTertiaryChannel = true;
-primaryLabel = "Primary";
-secondaryLabel = "Secondary";
-tertiaryLabel = "Tertiary";
-primaryThresholdLow = 500;
-secondaryThresholdLow = 500;
-tertiaryThresholdLow = 500;
-thresholdHigh = 65535;
-thresholdCalibration = "PILOT_VALUES_NOT_CONTROL_CALIBRATED";
-rollingBallRadiusPixels = 0;
-medianRadiusPixels = 0;
-saveQcMips = true;
-saveFullMaskStacks = false;
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 primaryCorrectedTitle = "BASE_PRIMARY_CORRECTED";
 secondaryCorrectedTitle = "BASE_SECONDARY_CORRECTED";

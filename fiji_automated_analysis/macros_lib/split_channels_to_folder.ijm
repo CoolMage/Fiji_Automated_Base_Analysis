@@ -7,13 +7,17 @@
 // Limitations: this macro preserves channel pixel data but does not perform
 // projection, segmentation, or measurements.
 //
+// Method: Split the input channels and write each channel stack to the per-image output folder.
+//
 // --- Editable parameters ---
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 outputDir = "{output_dir_fiji_slash}{file_stem}_channels";
 outputStem = "{file_stem}";
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 // --- Open image ---
 if (batchModeEnabled) setBatchMode(true);

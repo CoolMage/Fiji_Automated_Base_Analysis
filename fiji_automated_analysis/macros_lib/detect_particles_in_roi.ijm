@@ -2,16 +2,37 @@
 //
 // Use this macro when objects should only be detected inside a tissue,
 // anatomical, or manually drawn parent ROI.
-// Inputs: one Bio-Formats-readable image, optional matching ROI files, and
+// Inputs: one Bio-Formats-readable image, matching ROI files, and
 // fixed threshold/particle settings.
 // Outputs: parent ROI row, threshold mask TIFF, optional particle ROI zip, and
 // particle Results CSV.
 // Limitations: by default the first ROI is used; change matchingRoiIndex when a
 // multi-ROI file contains several compartments.
 //
+// Method: Restrict detection to the chosen parent ROI, threshold its signal and measure accepted particles.
+//
 // --- Editable parameters ---
-// Summary choices: off, combined, slice, animal, both.
+// Batch summary: off = per-image tables only; combined = pool rows.
+// slice, animal or both also add the corresponding mean tables.
 // @faba summary = combined
+matchingRoiIndex = 0; // Parent ROI index in ROI Manager, numbered from 0.
+targetChannelPosition = 2; // Source channel, numbered from 1.
+projectBeforeDetection = true; // Project Z before detecting particles.
+projectionMethod = "Max Intensity"; // ImageJ Z Project method, e.g. Max Intensity or Average Intensity.
+rollingBallRadiusPixels = 0; // Background subtraction radius in pixels. Set 0 to skip.
+blurSigma = 2; // Gaussian blur sigma in pixels. Set 0 to skip.
+thresholdLow = 500; // Inclusive lower intensity limit for the mask or measurement.
+thresholdHigh = 65535; // Inclusive upper intensity limit for the mask or measurement.
+particleSize = "25-Infinity"; // Accepted particle area range in squared image calibration units.
+particleCircularity = "0.00-1.00"; // Accepted circularity range, from 0 to 1.
+measurementsOptions = "area mean standard min max integrated median perimeter feret shape redirect=None decimal=3"; // ImageJ Set Measurements options for the output table.
+saveThresholdMask = true; // Export the thresholded mask as TIFF.
+saveParticleRois = true; // Export the detected particle outlines as an ROI ZIP.
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 imageDir = "{img_dir_fiji_slash}";
 outputDir = "{output_dir_fiji_slash}";
@@ -22,22 +43,6 @@ normalizedDocumentLabel = "{file_stem}";
 documentFilename = "{document_filename_raw}";
 explicitRoiList = "{roi_paths_joined}";
 outputStem = "{file_stem}";
-matchingRoiIndex = 0;
-targetChannelPosition = 2;
-projectBeforeDetection = true;
-projectionMethod = "Max Intensity";
-rollingBallRadiusPixels = 0;
-blurSigma = 2;
-thresholdLow = 500;
-thresholdHigh = 65535;
-particleSize = "25-Infinity";
-particleCircularity = "0.00-1.00";
-measurementsOptions = "area mean standard min max integrated median perimeter feret shape redirect=None decimal=3";
-saveThresholdMask = true;
-saveParticleRois = true;
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 continueProcessing = true;
 matchingRoiName = documentLabel;

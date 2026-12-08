@@ -7,22 +7,26 @@
 // Limitations: applying the LUT to pixels changes the exported pixel values;
 // keep it disabled when quantitative pixel values must be preserved.
 //
+// Method: Project the selected channel, set the display limits and optionally apply them to pixel values.
+//
 // --- Editable parameters ---
+targetChannelPosition = 2; // Source channel, numbered from 1.
+projectionMethod = "Max Intensity"; // ImageJ Z Project method, e.g. Max Intensity or Average Intensity.
+displayMin = 0; // Lower display intensity limit.
+displayMax = 5000; // Upper display intensity limit.
+resetDisplayRangeFirst = true; // Reset the channel display before applying the fixed range.
+applyBrightnessContrastToPixels = true; // Apply the LUT to stored values. Set false to adjust display only.
+convertTo8Bit = false; // Convert the exported projection to 8-bit.
+outputSuffix = "_C2_MIP_display_range"; // Filename suffix for this export.
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 outputDir = "{output_dir_fiji_slash}";
 fallbackOutputDir = "{img_dir_fiji_slash}";
 outputStem = "{file_stem}";
-targetChannelPosition = 2;
-projectionMethod = "Max Intensity";
-displayMin = 0;
-displayMax = 5000;
-resetDisplayRangeFirst = true;
-applyBrightnessContrastToPixels = true;
-convertTo8Bit = false;
-outputSuffix = "_C2_MIP_display_range";
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 continueProcessing = true;
 

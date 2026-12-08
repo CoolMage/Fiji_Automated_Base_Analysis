@@ -7,16 +7,21 @@
 // Limitations: for Z stacks this measures the active plane behavior of Fiji's
 // Measure command; use measure_mip_full_image_per_channel for projection.
 //
+// Method: Run Measure on the active plane of each channel over the entire field.
+//
 // --- Editable parameters ---
-// Summary choices: off, combined, slice, animal, both.
+// Batch summary: off = per-image tables only; combined = pool rows.
+// slice, animal or both also add the corresponding mean tables.
 // @faba summary = combined
+measurementsOptions = "area mean min max std integrated median area_fraction redirect=None decimal=3"; // ImageJ Set Measurements options for the output table.
+batchModeEnabled = true; // Suppress image-window updates during processing.
+closeAllWhenDone = true; // Close image windows at the end of the macro.
+quitWhenDone = true; // Exit the Fiji process after the export.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 resultsPath = "{out_csv}";
 documentLabel = "{file_stem_raw}";
-measurementsOptions = "area mean min max std integrated median area_fraction redirect=None decimal=3";
-batchModeEnabled = true;
-closeAllWhenDone = true;
-quitWhenDone = true;
 
 // --- Open image and split channels ---
 if (batchModeEnabled) setBatchMode(true);

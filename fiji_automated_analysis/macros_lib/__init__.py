@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from collections.abc import Iterable, Iterator, MutableMapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,6 +35,7 @@ class MacroLibrary(MutableMapping[str, str]):
     def __init__(self) -> None:
         self._macros: dict[str, str] = {}
         self._aliases: dict[str, str] = {}
+        self._alias_overrides: dict[str, tuple[str, str]] = {}
         self._profiles: dict[str, MacroGuiProfile] = {}
 
     def add(
@@ -58,6 +61,11 @@ class MacroLibrary(MutableMapping[str, str]):
     ) -> None:
         self.add(name, _load_macro_file(filename), aliases=aliases, profile=profile)
 
+    def add_preset_alias(self, alias: str, target: str, setting: str, value: str) -> None:
+        """Keep a previous library name available with its original export mode."""
+        self._aliases[alias] = target
+        self._alias_overrides[alias] = (setting, value)
+
     def resolve_name(self, name: str) -> str:
         return self._aliases.get(name, name)
 
@@ -69,7 +77,14 @@ class MacroLibrary(MutableMapping[str, str]):
         return self._profiles.get(self.resolve_name(key))
 
     def __getitem__(self, key: str) -> str:
-        return self._macros[self.resolve_name(key)]
+        code = self._macros[self.resolve_name(key)]
+        if key in self._alias_overrides:
+            setting, value = self._alias_overrides[key]
+            code, count = re.subn(rf"(?m)^({re.escape(setting)}[ \t]*=[ \t]*)[^;\n]+;",
+                                  lambda m: f"{m[1]}{value};", code, count=1)
+            if not count:
+                raise ValueError(f"Missing {setting} in the macro header for {key}")
+        return code
 
     def __setitem__(self, key: str, value: str) -> None:
         self.add(key, value)
@@ -77,10 +92,14 @@ class MacroLibrary(MutableMapping[str, str]):
     def __delitem__(self, key: str) -> None:
         resolved = self.resolve_name(key)
         if key in self._aliases:
+            self._alias_overrides.pop(key, None)
             del self._aliases[key]
             return
 
         del self._macros[resolved]
+        for alias, target in self._aliases.items():
+            if target == resolved:
+                self._alias_overrides.pop(alias, None)
         self._aliases = {
             alias: target for alias, target in self._aliases.items() if target != resolved
         }
@@ -97,7 +116,7 @@ class MacroLibrary(MutableMapping[str, str]):
         return self.resolve_name(key) in self._macros
 
     def get(self, key: str, default: str | None = None) -> str | None:
-        return self._macros.get(self.resolve_name(key), default)
+        return self[key] if key in self else default
 
 
 def _load_macro_file(name: str) -> str:
@@ -142,24 +161,13 @@ MACROS_LIB.add_from_file(
     profile=MacroGuiProfile(
         apply_roi_templates=False, save_processed_images=True, save_measurement_csv=False,
         generate_measurement_summary=False, processed_suffix="MIP", processed_folder="MIP",
-        note="Saves a TIFF MIP preserving channels and time points. Set z-depth in the header to trim weak edge slices.",
+        note="Choose combined or per-channel TIFFs with saveChannelsSeparately. Set z-depth to trim weak edge slices.",
     ),
 )
 
-MACROS_LIB.add_from_file(
-    "create_mip_per_channel",
-    "create_mip_per_channel.ijm",
-    profile=MacroGuiProfile(
-        apply_roi_templates=False,
-        save_processed_images=True,
-        save_measurement_csv=False,
-        generate_measurement_summary=False,
-        processed_suffix="mip_channels",
-        measurements_folder="Measurements",
-        processed_folder="MIP_Channels",
-        measurement_prefix="measurements_summary",
-        note="Creates a max-intensity projection and saves one projected TIFF per channel.",
-    ),
+MACROS_LIB.add_preset_alias(
+    "create_mip_per_channel", "save_mip",
+    "saveChannelsSeparately", "true",
 )
 MACROS_LIB.add_from_file(
     "create_rgb_mip",

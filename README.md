@@ -225,9 +225,10 @@ GitHub release named, for example, `v1.2.0`.
 
 ## Universal macros
 
-Select **Choose macro → Use bundled library macro → save_mip** for one TIFF
-per input. The default uses all Z slices and preserves channels, time points
-and pixel type. Edit the setting near the top of the macro before choosing **Save**.
+Select **Choose macro → Use bundled library macro → save_mip** to export a Z projection.
+Set `saveChannelsSeparately = false;` for one multichannel TIFF (default) or
+`saveChannelsSeparately = true;` for individual `_C1.tif`, `_C2.tif`, …
+files. Both modes use the same Z interval and preserve time points and pixel type. Edit the setting near the top of the macro before choosing **Save**.
 
 | Macro header | Z slices included in each MIP |
 | --- | --- |
@@ -251,8 +252,7 @@ intensity by channel, Z and time for inspection. Use
 `export_selected_channel_stack` to save a single channel with its Z and
 time dimensions intact. Set `sourceChannel` in the header to its one-based index.
 
-Choose **Macro configuration → Library macro**. For a Z projection of each
-channel use `create_mip_per_channel`. Use `measure_full_image_per_channel`
+Use `measure_full_image_per_channel`
 for whole-field measurements or `measure_rois_per_channel` for one row per
 channel and ROI. Supply a matching `.roi` file for a single region or a
 matching ROI-set `.zip` for several. The corresponding projection workflows

@@ -1,6 +1,12 @@
 // Export a single channel as TIFF, retaining Z slices, frames and pixel values.
+// Inputs: one Bio-Formats-readable image and a one-based channel index.
+// Outputs: one single-channel TIFF containing the original Z and time dimensions.
+// Method: Copy the selected channel across all Z slices and time points without projection.
+//
 // --- Editable parameters ---
 sourceChannel = 1; // One-based channel index.
+
+// --- Runner paths and labels ---
 inputPath = "{img_path_fiji}";
 outputPath = "{out_tiff}";
 
