@@ -19,6 +19,7 @@ outputSuffix = "_MIP_RGB";
 blueSuffix = "_MIP_Blue";
 greenSuffix = "_MIP_Green";
 redSuffix = "_MIP_Red";
+saveSourceChannels = true; // Also export the three single-channel TIFFs.
 batchModeEnabled = true;
 closeAllWhenDone = true;
 quitWhenDone = true;
@@ -77,17 +78,17 @@ if (continueProcessing) {
 
     selectWindow(blueSource);
     run("Blue");
-    saveAs("Tiff", fileOutputDir + "/" + outputStem + blueSuffix + ".tif");
+    if (saveSourceChannels) saveAs("Tiff", fileOutputDir + "/" + outputStem + blueSuffix + ".tif");
     blueSource = getTitle();
 
     selectWindow(greenSource);
     run("Green");
-    saveAs("Tiff", fileOutputDir + "/" + outputStem + greenSuffix + ".tif");
+    if (saveSourceChannels) saveAs("Tiff", fileOutputDir + "/" + outputStem + greenSuffix + ".tif");
     greenSource = getTitle();
 
     selectWindow(redSource);
     run("Red");
-    saveAs("Tiff", fileOutputDir + "/" + outputStem + redSuffix + ".tif");
+    if (saveSourceChannels) saveAs("Tiff", fileOutputDir + "/" + outputStem + redSuffix + ".tif");
     redSource = getTitle();
 
     run(

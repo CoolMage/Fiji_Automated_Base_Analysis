@@ -8,6 +8,8 @@
 // Limitations: thresholds and ROI rules must be fixed before batch processing.
 //
 // --- Editable parameters ---
+// Summary choices: off, combined, slice, animal, both.
+// @faba summary = combined
 inputPath = "{img_path_fiji}";
 imageDir = "{img_dir_fiji_slash}";
 resultsPath = "{out_csv}";

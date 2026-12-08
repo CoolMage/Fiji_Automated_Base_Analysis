@@ -8,6 +8,8 @@
 // Measure command; use measure_mip_full_image_per_channel for projection.
 //
 // --- Editable parameters ---
+// Summary choices: off, combined, slice, animal, both.
+// @faba summary = combined
 inputPath = "{img_path_fiji}";
 resultsPath = "{out_csv}";
 documentLabel = "{file_stem_raw}";

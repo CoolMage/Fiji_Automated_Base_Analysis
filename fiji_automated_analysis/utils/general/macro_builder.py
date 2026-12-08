@@ -117,6 +117,7 @@ class MacroBuilder:
             "img_path": input_native,
             "img_path_native": input_native,
             "IMG": image_data.input_path,
+            "batch_z_depth": 0,
             "output_path": image_data.output_path,
             "output_path_fiji": image_data.output_path,
             "output_path_native": image_data.output_path_native or image_data.output_path,

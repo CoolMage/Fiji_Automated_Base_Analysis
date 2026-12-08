@@ -15,6 +15,8 @@ from dataclasses import dataclass, asdict
 from datetime import datetime
 
 from fiji_automated_analysis.config import FileConfig
+from fiji_automated_analysis.macro_settings import MacroSettings
+from fiji_automated_analysis.macros_lib import MACROS_LIB
 from fiji_automated_analysis.utils.general.deconvolution import (
     DEFAULT_DECONVOLUTION_FOLDER,
     DEFAULT_DECONVOLUTION_ITERATIONS,
@@ -85,6 +87,28 @@ class ProcessingOptions:
     deconvolution_folder: str = DEFAULT_DECONVOLUTION_FOLDER
     deconvolution_memory_gb: int = DEFAULT_DECONVOLUTION_MEMORY_GB
     deconvolution_timeout_seconds: int = DEFAULT_DECONVOLUTION_TIMEOUT_SECONDS
+
+    @classmethod
+    def from_macro(cls, code: str, library_name: Optional[str] = None) -> "ProcessingOptions":
+        settings = MacroSettings.from_code(code)
+        if not library_name:
+            library_name = next((name for name, template in MACROS_LIB.items()
+                                 if template.strip() == code.strip()), None)
+        profile = MACROS_LIB.get_profile(library_name) if library_name else None
+        options = cls(
+            apply_roi=settings.roi,
+            save_processed_files=settings.images,
+            save_measurements_csv=settings.csv,
+            generate_measurement_summary=settings.summary != "off",
+            generate_slice_averages=settings.summary in {"slice", "both"},
+            generate_animal_averages=settings.summary in {"animal", "both"},
+        )
+        if profile:
+            options.processed_folder = profile.processed_folder or options.processed_folder
+            options.measurements_folder = profile.measurements_folder or options.measurements_folder
+            options.custom_suffix = profile.processed_suffix or options.custom_suffix
+            options.measurement_summary_prefix = profile.measurement_prefix or options.measurement_summary_prefix
+        return options
 
 
 class CoreProcessor:
@@ -290,9 +314,6 @@ class CoreProcessor:
         Returns:
             Dictionary with processing results
         """
-        if options is None:
-            options = ProcessingOptions()
-
         if not isinstance(macro_code, str) or not macro_code.strip():
             return {
                 "success": False,
@@ -305,6 +326,9 @@ class CoreProcessor:
 
         try:
             normalized_keywords = self._normalize_keywords(keyword)
+            if options is None:
+                options = ProcessingOptions.from_macro(macro_code)
+            depth = MacroSettings.from_code(macro_code).z_depth
         except (TypeError, ValueError) as exc:
             return {
                 "success": False,
@@ -359,6 +383,13 @@ class CoreProcessor:
             "summary_outputs": {},
         }
 
+        if depth != "off":
+            try:
+                common_depth = self._get_batch_z_depth(documents, depth, cancel_event)
+            except ValueError as exc:
+                return {**results, "success": False, "error": str(exc)}
+            macro_code = macro_code.replace("{batch_z_depth}", str(common_depth))
+
         # Create output directories
         measurements_dir = os.path.join(base_path, options.measurements_folder)
         processed_dir: Optional[str] = None
@@ -370,7 +401,8 @@ class CoreProcessor:
             deconvolution_dir = os.path.join(base_path, options.deconvolution_folder)
             os.makedirs(deconvolution_dir, exist_ok=True)
 
-        os.makedirs(measurements_dir, exist_ok=True)
+        if options.save_measurements_csv or options.generate_measurement_summary:
+            os.makedirs(measurements_dir, exist_ok=True)
         generated_csv_entries: List[Tuple[str, DocumentInfo]] = []
 
         # Process each document
@@ -380,11 +412,14 @@ class CoreProcessor:
                 if verbose:
                     print("Processing cancelled by user.")
                 break
+            previous_csv_mtime = None
             expected_csv_path: Optional[str] = None
             if options.save_measurements_csv:
                 expected_csv_path = os.path.join(
                     measurements_dir, f"{doc.filename}_{options.custom_suffix}.csv"
                 )
+                if os.path.isfile(expected_csv_path):
+                    previous_csv_mtime = os.stat(expected_csv_path).st_mtime_ns
             try:
                 result = self._process_single_document(
                     doc,
@@ -420,7 +455,8 @@ class CoreProcessor:
                     if (
                         options.save_measurements_csv
                         and expected_csv_path
-                        and os.path.exists(expected_csv_path)
+                        and os.path.isfile(expected_csv_path)
+                        and os.stat(expected_csv_path).st_mtime_ns != previous_csv_mtime
                     ):
                         generated_csv_entries.append((expected_csv_path, doc))
                 else:
@@ -463,6 +499,38 @@ class CoreProcessor:
                 f"{len(results['failed_documents'])} document(s) failed during processing."
             )
         return results
+
+    def _get_batch_z_depth(
+        self, documents: Sequence[DocumentInfo], requested: str, cancel_event: Optional[Any]
+    ) -> int:
+        """Read series-zero Z metadata for the exact matched set before writing projections."""
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "depths.txt"
+            paths = [json.dumps(convert_path_for_fiji(doc.file_path), ensure_ascii=False)
+                     for doc in documents]
+            macro = (
+                'run("Bio-Formats Macro Extensions");\n'
+                'files = newArray(' + ", ".join(paths) + ');\n'
+                'for (i=0; i<files.length; i++) {\n'
+                '    Ext.setId(files[i]); Ext.setSeries(0); Ext.getSizeZ(depth); Ext.close();\n'
+                '    File.append(d2s(depth, 0), ' + json.dumps(report.as_posix(), ensure_ascii=False) + ');\n'
+                '}\nrun("Quit");'
+            )
+            result = run_fiji_macro(self.fiji_path, macro, verbose=False, cancel_event=cancel_event)
+            if not result["success"]:
+                raise ValueError(f"Z-depth check failed: {result.get('error')}")
+            lines = report.read_text().splitlines() if report.is_file() else []
+            if len(lines) != len(documents) or not all(n.isdecimal() and int(n) > 0 for n in lines):
+                raise ValueError("Bio-Formats could not read the Z depth of every matched file.")
+        depths = list(map(int, lines))
+        shortest = min(depths)
+        if requested == "auto":
+            return shortest
+        target = int(requested)
+        if target > shortest:
+            name = documents[depths.index(shortest)].file_path
+            raise ValueError(f"Requested {target} Z slices, but {name} has only {shortest}.")
+        return target
 
     def _process_single_document(
         self,

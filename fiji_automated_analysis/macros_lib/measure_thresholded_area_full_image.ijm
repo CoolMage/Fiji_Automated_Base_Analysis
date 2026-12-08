@@ -8,6 +8,8 @@
 // batch and should not be tuned per image or group.
 //
 // --- Editable parameters ---
+// Summary choices: off, combined, slice, animal, both.
+// @faba summary = combined
 inputPath = "{img_path_fiji}";
 resultsPath = "{out_csv}";
 documentLabel = "{file_stem_raw}";

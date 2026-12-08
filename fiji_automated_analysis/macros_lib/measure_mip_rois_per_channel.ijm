@@ -7,6 +7,8 @@
 // Limitations: MIP collapses Z structure; use 3D mask macros for voxel overlap.
 //
 // --- Editable parameters ---
+// Summary choices: off, combined, slice, animal, both.
+// @faba summary = combined
 inputPath = "{img_path_fiji}";
 imageDir = "{img_dir_fiji_slash}";
 outputDir = "{output_dir_fiji_slash}";

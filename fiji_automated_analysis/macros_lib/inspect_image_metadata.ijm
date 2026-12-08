@@ -8,6 +8,8 @@
 // Limitations: this macro does not validate biological channel identities.
 //
 // --- Editable parameters ---
+// Summary choices: off, combined, slice, animal, both.
+// @faba summary = off
 inputPath = "{img_path_fiji}";
 resultsPath = "{out_csv}";
 documentLabel = "{file_stem_raw}";

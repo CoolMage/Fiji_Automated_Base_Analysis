@@ -68,7 +68,7 @@ def _resolve_macro_code(
     if macro_file is not None:
         path = Path(macro_file).expanduser()
         try:
-            value = path.read_text(encoding="utf-8").strip()
+            value = path.read_text(encoding="utf-8-sig").strip()
         except OSError as exc:
             raise ValueError(f"Unable to read macro file '{path}': {exc}") from exc
         if not value:
@@ -155,30 +155,25 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--suffix",
-        default="processed",
         help="Suffix appended to processed filenames.",
     )
     parser.add_argument(
         "--measurements-folder",
-        default="Measurements",
         help="Folder under the base path for measurement exports.",
     )
     parser.add_argument(
         "--processed-folder",
-        default="Processed_Files",
         help="Folder under the base path for processed files.",
     )
     parser.add_argument(
         "--measurement-prefix",
-        default="measurements_summary",
         help="Prefix for generated measurement summary files.",
     )
     parser.add_argument(
         "--skip-measurement-summary",
         action="store_true",
         help=(
-            "Disable the combined summary table. Kept for compatibility; "
-            "summaries are already disabled by default."
+            "Disable combined and aggregated summary tables for this run."
         ),
     )
     parser.add_argument(
@@ -307,19 +302,22 @@ def main() -> int:
             macro_file=args.macro_file,
             macro_library=args.macro_library,
         )
+        defaults = ProcessingOptions.from_macro(macro_code, args.macro_library)
         options = ProcessingOptions(
-            apply_roi=args.apply_roi,
-            save_processed_files=args.save_processed,
-            save_measurements_csv=args.save_measurements,
-            custom_suffix=args.suffix,
+            apply_roi=args.apply_roi or defaults.apply_roi,
+            save_processed_files=args.save_processed or defaults.save_processed_files,
+            save_measurements_csv=args.save_measurements or defaults.save_measurements_csv,
+            custom_suffix=args.suffix or defaults.custom_suffix,
             secondary_filter=args.secondary_filter,
-            measurements_folder=args.measurements_folder,
-            processed_folder=args.processed_folder,
-            measurement_summary_prefix=args.measurement_prefix,
+            measurements_folder=args.measurements_folder or defaults.measurements_folder,
+            processed_folder=args.processed_folder or defaults.processed_folder,
+            measurement_summary_prefix=args.measurement_prefix or defaults.measurement_summary_prefix,
             generate_measurement_summary=(
-                args.generate_measurement_summary
+                (args.generate_measurement_summary or defaults.generate_measurement_summary)
                 and not args.skip_measurement_summary
             ),
+            generate_slice_averages=defaults.generate_slice_averages and not args.skip_measurement_summary,
+            generate_animal_averages=defaults.generate_animal_averages and not args.skip_measurement_summary,
             roi_search_templates=roi_templates,
             deconvolution_enabled=args.deconvolve or bool(psf_paths),
             deconvolution_psf_paths=psf_paths or None,

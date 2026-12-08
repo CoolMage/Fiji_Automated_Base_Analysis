@@ -69,3 +69,45 @@ def test_missing_complete_macro_code_is_rejected() -> None:
 
     assert result["success"] is False
     assert result["error"] == "Complete Fiji macro code is required."
+
+
+def test_macro_header_controls_outputs_for_modified_and_pasted_code():
+    from fiji_automated_analysis.macros_lib import MACROS_LIB
+
+    code = MACROS_LIB["measure_mip_rois_per_channel"].replace("summary = combined", "summary = off")
+    options = ProcessingOptions.from_macro(code, "measure_mip_rois_per_channel")
+    assert options.apply_roi and options.save_measurements_csv
+    assert not options.generate_measurement_summary
+    options = ProcessingOptions.from_macro('// {out_csv} {roi_paths}\nsaveAs("Tiff", "{out_image}");')
+    assert options.save_processed_files
+    assert not options.apply_roi and not options.save_measurements_csv
+
+
+def test_summary_header_modes_and_invalid_depth():
+    import pytest
+    from fiji_automated_analysis.macro_settings import MacroSettings
+
+    code = '// @faba summary = both\nsaveAs("Results", "{CSV}");'
+    options = ProcessingOptions.from_macro(code)
+    assert options.generate_measurement_summary
+    assert options.generate_slice_averages and options.generate_animal_averages
+    with pytest.raises(ValueError, match="positive integer"):
+        MacroSettings.from_code("// @faba z-depth = 1.5")
+
+
+def test_stale_optional_csv_does_not_enter_summary(tmp_path, monkeypatch):
+    (tmp_path / "Control.tif").touch()
+    measures = tmp_path / "Measurements"
+    measures.mkdir()
+    (measures / "Control_processed.csv").write_text("Mean\n88\n")
+    processor = CoreProcessor.__new__(CoreProcessor)
+    processor.fiji_path = "/fake/fiji"
+    processor.file_config = FileConfig()
+    processor.macro_builder = MacroBuilder()
+    monkeypatch.setattr("fiji_automated_analysis.core_processor.run_fiji_macro",
+                        lambda *args, **kwargs: {"success": True})
+    result = processor.process_documents(
+        str(tmp_path), "Control", '// @faba summary = combined\npath = "{out_csv}";',
+        verbose=False,
+    )
+    assert result["success"] and not result["summary_outputs"]

@@ -8,6 +8,8 @@
 // fixed before batch processing.
 //
 // --- Editable parameters ---
+// Summary choices: off, combined, slice, animal, both.
+// @faba summary = combined
 inputPath = "{img_path_fiji}";
 imageDir = "{img_dir_fiji_slash}";
 outputDir = "{output_dir_fiji_slash}";

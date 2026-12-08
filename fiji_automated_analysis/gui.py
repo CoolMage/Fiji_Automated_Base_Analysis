@@ -8,7 +8,6 @@ from __future__ import annotations
 import os
 import platform
 import queue
-import re
 import shutil
 import subprocess
 import threading
@@ -416,15 +415,7 @@ class FijiProcessorGUI:
         self.macro_summary_var = tk.StringVar()
         self.workflow_status_var = tk.StringVar(value="Ready")
         self._library_code_overrides: dict[str, str] = {}
-        self._macro_profile_applied_text_values: dict[str, str] = {}
-        self._macro_profile_default_texts = {
-            "secondary_filter": "",
-            "processed_suffix": "processed",
-            "measurements_folder": "Measurements",
-            "processed_folder": "Processed_Files",
-            "measurement_prefix": "measurements_summary",
-        }
-
+        self._macro_options = ProcessingOptions.from_macro(DEFAULT_MACRO_CODE)
         self._build_widgets()
         self.root.after(100, self._process_log_queue)
 
@@ -627,7 +618,7 @@ class FijiProcessorGUI:
         macro_frame.pack(fill=tk.X, expand=False, pady=(0, 10))
         self._hint_label(
             macro_frame,
-            "Choose a bundled macro, load a macro file, or paste complete Fiji macro code. Library macros can apply recommended output settings.",
+            "Choose a bundled macro, load a macro file, or paste complete Fiji macro code. Edit the macro header to configure outputs and summaries.",
         ).grid(row=0, column=0, columnspan=4, sticky="we", pady=(0, 6))
         self._add_macro_configuration(macro_frame, 1)
 
@@ -641,13 +632,7 @@ class FijiProcessorGUI:
         self.processed_folder_var = tk.StringVar(value="Processed_Files")
         self.measurement_prefix_var = tk.StringVar(value="measurements_summary")
 
-        self.apply_roi_var = tk.BooleanVar(value=False)
-        self.save_processed_var = tk.BooleanVar(value=False)
-        self.save_measurements_var = tk.BooleanVar(value=False)
         self.verbose_var = tk.BooleanVar(value=False)
-        self.generate_summary_var = tk.BooleanVar(value=False)
-        self.generate_slice_average_var = tk.BooleanVar(value=False)
-        self.generate_animal_average_var = tk.BooleanVar(value=False)
         self.cut_prefix_var = tk.StringVar()
         self.group_animal_prefix_vars: dict[str, tk.StringVar] = {}
         self.group_prefix_rows_frame: Optional[tk.Frame] = None
@@ -681,25 +666,6 @@ class FijiProcessorGUI:
         row = self._add_option_entry(
             options_frame, row, "Measurement prefix:", self.measurement_prefix_var
         )
-
-        checkbox_frame = tk.Frame(options_frame)
-        checkbox_frame.grid(row=row, column=0, columnspan=2, sticky="we", pady=(7, 0))
-
-        checkboxes = (
-            ("Apply ROI templates", self.apply_roi_var),
-            ("Save processed images", self.save_processed_var),
-            ("Save measurement CSV", self.save_measurements_var),
-            ("Generate measurement summary", self.generate_summary_var),
-            ("Verbose logging", self.verbose_var),
-        )
-        for index, (label, variable) in enumerate(checkboxes):
-            self._checkbutton(
-                checkbox_frame,
-                text=label,
-                variable=variable,
-            ).grid(row=index // 2, column=index % 2, sticky="w", padx=(0, 18), pady=(0, 2))
-        checkbox_frame.grid_columnconfigure(0, weight=1)
-        checkbox_frame.grid_columnconfigure(1, weight=1)
 
         # Optional ROI templates --------------------------------------------
         roi_frame = self._create_collapsible_section(
@@ -875,23 +841,12 @@ class FijiProcessorGUI:
         tk.Label(
             summary_frame,
             text=(
-                "Auto-detect animal prefixes from filenames inside each keyword group and optionally"
-                " build mean tables per slice and per animal."
+                "Set summary to slice, animal, or both in the macro header to"
+                " build mean tables using these filename patterns."
             ),
             justify=tk.LEFT,
             wraplength=760,
         ).grid(row=0, column=0, columnspan=3, sticky="w")
-
-        self._checkbutton(
-            summary_frame,
-            text="Generate per-slice mean summary",
-            variable=self.generate_slice_average_var,
-        ).grid(row=1, column=0, columnspan=3, sticky="w", pady=(8, 0))
-        self._checkbutton(
-            summary_frame,
-            text="Generate per-animal mean summary",
-            variable=self.generate_animal_average_var,
-        ).grid(row=2, column=0, columnspan=3, sticky="w")
 
         tk.Label(summary_frame, text="Section prefix:").grid(row=3, column=0, sticky="w", pady=(8, 0))
         tk.Entry(summary_frame, textvariable=self.cut_prefix_var).grid(
@@ -918,6 +873,7 @@ class FijiProcessorGUI:
 
         log_button_frame = tk.Frame(log_frame)
         log_button_frame.pack(fill=tk.X, pady=(0, 5))
+        self._checkbutton(log_button_frame, text="Verbose logging", variable=self.verbose_var).pack(side=tk.LEFT)
         clear_log_button = tk.Button(
             log_button_frame,
             text="Clear log",
@@ -1022,11 +978,6 @@ class FijiProcessorGUI:
             row=row, column=2, padx=(5, 0)
         )
         self._attach_tooltip(configure_button, "Select a bundled macro, load a macro file, or paste full macro code.")
-        defaults_button = tk.Button(parent, text="Apply defaults", command=self._apply_selected_macro_profile)
-        defaults_button.grid(
-            row=row, column=3, padx=(5, 0)
-        )
-        self._attach_tooltip(defaults_button, "Apply recommended output settings for the selected library macro.")
         parent.grid_columnconfigure(1, weight=1)
         return row + 1
 
@@ -1077,10 +1028,6 @@ class FijiProcessorGUI:
             self.macro_library_var,
             self.macro_file_var,
             self.secondary_filter_var,
-            self.apply_roi_var,
-            self.save_processed_var,
-            self.save_measurements_var,
-            self.generate_summary_var,
             self.deconvolution_enabled_var,
         )
         for variable in variables:
@@ -1102,11 +1049,11 @@ class FijiProcessorGUI:
             macro_label = "custom macro code"
 
         outputs: list[str] = []
-        if self.save_processed_var.get():
-            outputs.append("images")
-        if self.save_measurements_var.get():
-            outputs.append("CSV")
-        if self.generate_summary_var.get():
+        if self._macro_options.save_processed_files:
+            outputs.append("image path")
+        if self._macro_options.save_measurements_csv:
+            outputs.append("CSV path")
+        if self._macro_options.generate_measurement_summary:
             outputs.append("summary")
         if self.deconvolution_enabled_var.get():
             outputs.append("deconvolution")
@@ -1264,8 +1211,7 @@ class FijiProcessorGUI:
         tk.Label(
             library_frame,
             text=(
-                "Select a bundled macro template. It will be formatted with "
-                "document details at runtime."
+                "Edit the settings at the top of the selected macro, then choose Save."
             ),
             wraplength=560,
             justify=tk.LEFT,
@@ -1331,65 +1277,51 @@ class FijiProcessorGUI:
         _show_mode()
 
         def _apply() -> None:
-            previous_mode = self.macro_mode_var.get()
-            previous_library = self.macro_library_var.get().strip()
             selected_mode = mode_var.get()
-            if selected_mode == "file":
-                try:
-                    file_code = _read_macro_file(file_var.get())
-                except ValueError as exc:
-                    messagebox.showerror("Macro file", str(exc), parent=window)
-                    return
+            selected_library = library_var.get().strip()
+            pasted = code_text.get("1.0", tk.END).strip()
+            code = pasted
+            try:
+                if selected_mode == "file":
+                    code = _read_macro_file(file_var.get())
+                elif selected_mode == "library" and library_code_text is not None:
+                    code = library_code_text.get("1.0", tk.END).strip()
+                if not code:
+                    raise ValueError("Choose a macro or enter its code.")
+                options = ProcessingOptions.from_macro(
+                    code, selected_library if selected_mode == "library" else None
+                )
+            except ValueError as exc:
+                messagebox.showerror("Macro settings", str(exc), parent=window)
+                return
 
             self.macro_mode_var.set(selected_mode)
-            self.macro_code_value = code_text.get("1.0", tk.END).strip()
+            self.macro_code_value = pasted
             self.macro_file_var.set(file_var.get().strip())
-            selected_library = ""
-            if library_names:
-                selected_library = library_var.get().strip()
-                self.macro_library_var.set(selected_library)
-                if library_code_text is not None:
-                    library_code_value = library_code_text.get("1.0", tk.END).strip()
-                    default_code = MACROS_LIB.get(selected_library, "").strip()
-                    if library_code_value == default_code:
-                        self._library_code_overrides.pop(selected_library, None)
-                    else:
-                        self._library_code_overrides[selected_library] = library_code_value
-            else:
-                self.macro_library_var.set("")
-            if self.macro_mode_var.get() == "library" and selected_library:
-                self._apply_macro_profile(
-                    selected_library,
-                    overwrite_text_fields=(
-                        previous_mode != "library" or previous_library != selected_library
-                    ),
-                    source_label="selected macro",
-                )
-            elif selected_mode in {"file", "code"}:
-                self._apply_custom_macro_options(file_code if selected_mode == "file" else self.macro_code_value)
+            self.macro_library_var.set(selected_library)
+            if selected_mode == "library":
+                if code == MACROS_LIB[selected_library].strip():
+                    self._library_code_overrides.pop(selected_library, None)
+                else:
+                    self._library_code_overrides[selected_library] = code
+            self._sync_macro_options(options)
             self._update_macro_summary()
             window.destroy()
 
         tk.Button(button_frame, text="Cancel", command=window.destroy).pack(side=tk.RIGHT, padx=(5, 0))
         tk.Button(button_frame, text="Save", command=_apply).pack(side=tk.RIGHT)
 
-    def _apply_custom_macro_options(self, code: str) -> None:
-        for name, template in MACROS_LIB.items():
-            if template.strip() == code.strip():
-                self._apply_macro_profile(name, overwrite_text_fields=False, source_label="selected macro")
-                return
-
-        # Custom macros request output paths through the public template placeholders.
-        placeholders = set(re.findall(r"\{(\w+)\}", code))
-        image_paths = {"out_tiff", "out_image", "OUT", "output_path", "output_path_native",
-                       "output_path_fiji", "output_dir_native", "output_dir_fiji", "output_dir_fiji_slash"}
-        csv_paths = {"CSV", "out_csv", "measurements_path", "measurements_path_native",
-                     "measurements_path_fiji", "measurements_dir_native", "measurements_dir_fiji",
-                     "measurements_dir_fiji_slash"}
-        if placeholders & image_paths:
-            self.save_processed_var.set(True)
-        if placeholders & csv_paths:
-            self.save_measurements_var.set(True)
+    def _sync_macro_options(self, options: ProcessingOptions) -> None:
+        # Update suggested paths, preserving any destination the user typed.
+        for variable, attr in (
+            (self.suffix_var, "custom_suffix"),
+            (self.processed_folder_var, "processed_folder"),
+            (self.measurements_folder_var, "measurements_folder"),
+            (self.measurement_prefix_var, "measurement_summary_prefix"),
+        ):
+            if variable.get().strip() in {"", getattr(self._macro_options, attr)}:
+                variable.set(getattr(options, attr))
+        self._macro_options = options
 
     def _update_macro_summary(self) -> None:
         mode = self.macro_mode_var.get()
@@ -1411,122 +1343,6 @@ class FijiProcessorGUI:
         self.macro_summary_var.set(text)
         if hasattr(self, "workflow_status_var"):
             self._update_workflow_status()
-
-    def _get_selected_library_macro_name(self) -> str:
-        if self.macro_mode_var.get() != "library":
-            return ""
-        return self.macro_library_var.get().strip()
-
-    def _apply_selected_macro_profile(self) -> None:
-        macro_name = self._get_selected_library_macro_name()
-        if not macro_name:
-            messagebox.showwarning(
-                "Library macro required",
-                "Select a bundled library macro first to apply its recommended processing settings.",
-            )
-            return
-        self._apply_macro_profile(
-            macro_name,
-            overwrite_text_fields=True,
-            source_label="Apply Defaults",
-        )
-
-    def _apply_macro_profile(
-        self,
-        macro_name: str,
-        *,
-        overwrite_text_fields: bool,
-        source_label: str,
-    ) -> bool:
-        profile = MACROS_LIB.get_profile(macro_name)
-        if profile is None:
-            self._log(f"No GUI defaults are defined for macro '{macro_name}'.")
-            return False
-
-        changes: list[str] = []
-
-        boolean_fields = (
-            ("Apply ROI templates", self.apply_roi_var, profile.apply_roi_templates),
-            ("Save processed images", self.save_processed_var, profile.save_processed_images),
-            ("Save measurement CSV", self.save_measurements_var, profile.save_measurement_csv),
-            (
-                "Generate measurement summary",
-                self.generate_summary_var,
-                profile.generate_measurement_summary,
-            ),
-        )
-        for label, variable, value in boolean_fields:
-            if value is None:
-                continue
-            if variable.get() != value:
-                variable.set(value)
-                changes.append(f"{label}={'on' if value else 'off'}")
-
-        if profile.save_measurement_csv is False or profile.generate_measurement_summary is False:
-            if self.generate_slice_average_var.get():
-                self.generate_slice_average_var.set(False)
-                changes.append("Generate per-slice mean summary=off")
-            if self.generate_animal_average_var.get():
-                self.generate_animal_average_var.set(False)
-                changes.append("Generate per-animal mean summary=off")
-
-        text_fields = (
-            (
-                "secondary_filter",
-                "Secondary filter",
-                self.secondary_filter_var,
-                profile.secondary_filter,
-            ),
-            (
-                "processed_suffix",
-                "Processed suffix",
-                self.suffix_var,
-                profile.processed_suffix,
-            ),
-            (
-                "measurements_folder",
-                "Measurements folder",
-                self.measurements_folder_var,
-                profile.measurements_folder,
-            ),
-            (
-                "processed_folder",
-                "Processed folder",
-                self.processed_folder_var,
-                profile.processed_folder,
-            ),
-            (
-                "measurement_prefix",
-                "Measurement prefix",
-                self.measurement_prefix_var,
-                profile.measurement_prefix,
-            ),
-        )
-        for key, label, variable, value in text_fields:
-            if value is None:
-                continue
-            current = variable.get().strip()
-            previous_auto = self._macro_profile_applied_text_values.get(key)
-            default_value = self._macro_profile_default_texts.get(key, "")
-            should_apply = overwrite_text_fields or current in {"", default_value} or (
-                previous_auto is not None and current == previous_auto
-            )
-            if should_apply:
-                if current != value:
-                    variable.set(value)
-                    changes.append(f"{label}='{value}'")
-                self._macro_profile_applied_text_values[key] = value
-
-        if changes:
-            self._log(
-                f"{source_label} updated processing options for '{macro_name}': "
-                + ", ".join(changes)
-            )
-        else:
-            self._log(f"{source_label} found no processing-option changes for '{macro_name}'.")
-        if profile.note:
-            self._log(f"Macro requirements: {profile.note}")
-        return True
 
     # ------------------------------------------------------------------
     # Path utilities
@@ -2093,8 +1909,6 @@ class FijiProcessorGUI:
             if template not in existing:
                 self.roi_listbox.insert(tk.END, template)
                 added = True
-        if not self.apply_roi_var.get():
-            self.apply_roi_var.set(True)
         if added:
             self._log("Added default ROI templates.")
         else:
@@ -2294,9 +2108,6 @@ class FijiProcessorGUI:
 
         base_path = os.path.abspath(os.path.expanduser(base_path))
 
-        if self.generate_slice_average_var.get() or self.generate_animal_average_var.get():
-            self._auto_detect_summary_patterns(silent=True, overwrite=False)
-
         try:
             macro_input = self._get_macro_input()
         except ValueError as exc:
@@ -2311,6 +2122,10 @@ class FijiProcessorGUI:
             return
 
         try:
+            name = self.macro_library_var.get() if self.macro_mode_var.get() == "library" else None
+            self._sync_macro_options(ProcessingOptions.from_macro(macro_input, name))
+            if self._macro_options.generate_slice_averages or self._macro_options.generate_animal_averages:
+                self._auto_detect_summary_patterns(silent=True, overwrite=False)
             options = self._gather_processing_options()
         except ValueError as exc:
             messagebox.showerror("Processing options", str(exc))
@@ -2339,7 +2154,7 @@ class FijiProcessorGUI:
                     self._log("✅ Processing completed successfully!")
                     processed = result.get("processed_documents", [])
                     self._log(f"Processed documents: {len(processed)}")
-                    if processed and self.verbose_var.get():
+                    if processed and args["verbose"]:
                         for entry in processed:
                             match_note = (
                                 f" (matched keyword: {entry['matched_keyword']})"
@@ -2553,20 +2368,6 @@ class FijiProcessorGUI:
 
     def _gather_processing_options(self) -> ProcessingOptions:
         roi_templates = self._collect_listbox_values(self.roi_listbox) or None
-        generate_slice_averages = self.generate_slice_average_var.get()
-        generate_animal_averages = self.generate_animal_average_var.get()
-
-        if (generate_slice_averages or generate_animal_averages) and not self.save_measurements_var.get():
-            self.save_measurements_var.set(True)
-            self._log(
-                "Enabled 'Save measurement CSV' automatically because aggregated summaries need per-document CSV files."
-            )
-        if (generate_slice_averages or generate_animal_averages) and not self.generate_summary_var.get():
-            self.generate_summary_var.set(True)
-            self._log(
-                "Enabled 'Generate measurement summary' automatically because aggregated summaries depend on it."
-            )
-
         deconvolution_enabled = self.deconvolution_enabled_var.get()
         deconvolution_psf_mode = self.deconvolution_psf_mode_var.get()
         psf_paths = [
@@ -2600,18 +2401,18 @@ class FijiProcessorGUI:
             ) from exc
 
         options = ProcessingOptions(
-            apply_roi=self.apply_roi_var.get(),
-            save_processed_files=self.save_processed_var.get(),
-            save_measurements_csv=self.save_measurements_var.get(),
+            apply_roi=self._macro_options.apply_roi,
+            save_processed_files=self._macro_options.save_processed_files,
+            save_measurements_csv=self._macro_options.save_measurements_csv,
             custom_suffix=self.suffix_var.get().strip() or "processed",
             measurements_folder=self.measurements_folder_var.get().strip() or "Measurements",
             processed_folder=self.processed_folder_var.get().strip() or "Processed_Files",
             measurement_summary_prefix=self.measurement_prefix_var.get().strip()
             or "measurements_summary",
-            generate_measurement_summary=self.generate_summary_var.get(),
+            generate_measurement_summary=self._macro_options.generate_measurement_summary,
             roi_search_templates=roi_templates,
-            generate_slice_averages=generate_slice_averages,
-            generate_animal_averages=generate_animal_averages,
+            generate_slice_averages=self._macro_options.generate_slice_averages,
+            generate_animal_averages=self._macro_options.generate_animal_averages,
             keyword_animal_prefixes=self._collect_group_animal_prefixes() or None,
             cut_prefix=self.cut_prefix_var.get().strip() or None,
             deconvolution_enabled=deconvolution_enabled,

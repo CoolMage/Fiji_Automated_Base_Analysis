@@ -8,6 +8,8 @@
 // voxel-level overlap or 3D object counting.
 //
 // --- Editable parameters ---
+// Summary choices: off, combined, slice, animal, both.
+// @faba summary = combined
 inputPath = "{img_path_fiji}";
 outputDir = "{output_dir_fiji_slash}";
 resultsPath = "{out_csv}";

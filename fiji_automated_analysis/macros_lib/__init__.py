@@ -142,7 +142,7 @@ MACROS_LIB.add_from_file(
     profile=MacroGuiProfile(
         apply_roi_templates=False, save_processed_images=True, save_measurement_csv=False,
         generate_measurement_summary=False, processed_suffix="MIP", processed_folder="MIP",
-        note="Saves one Z maximum-intensity projection per image, preserving channels and time points.",
+        note="Saves a TIFF MIP preserving channels and time points. Set z-depth in the header to trim weak edge slices.",
     ),
 )
 
@@ -384,6 +384,22 @@ MACROS_LIB.add_from_file(
         processed_folder="Local_Enrichment_QC",
         measurement_prefix="local_enrichment_summary",
         note="Measures secondary-channel intensity enrichment inside a primary mask versus a local ring.",
+    ),
+)
+
+MACROS_LIB.add_from_file(
+    "measure_z_intensity_profile", "measure_z_intensity_profile.ijm",
+    profile=MacroGuiProfile(
+        save_measurement_csv=True, generate_measurement_summary=False,
+        measurements_folder="Z_Profiles", processed_suffix="z_profile",
+        note="Exports mean, minimum and maximum intensity per channel, Z slice and time point.",
+    ),
+)
+MACROS_LIB.add_from_file(
+    "export_selected_channel_stack", "export_selected_channel_stack.ijm",
+    profile=MacroGuiProfile(
+        save_processed_images=True, processed_folder="Channel_Stacks", processed_suffix="channel",
+        note="Exports one channel to TIFF with all original Z slices and time points.",
     ),
 )
 

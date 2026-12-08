@@ -30,6 +30,8 @@ BASE_MACRO_NAMES = {
     "inspect_image_metadata",
     "split_channels_to_folder",
     "save_mip",
+    "measure_z_intensity_profile",
+    "export_selected_channel_stack",
     "create_mip_per_channel",
     "create_rgb_mip",
     "export_channel_mip_with_display_range",

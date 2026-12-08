@@ -9,6 +9,8 @@
 // 3D stacks that should be collapsed before measurement.
 //
 // --- Editable parameters ---
+// Summary choices: off, combined, slice, animal, both.
+// @faba summary = combined
 inputPath = "{img_path_fiji}";
 imageDir = "{img_dir_fiji_slash}";
 resultsPath = "{out_csv}";

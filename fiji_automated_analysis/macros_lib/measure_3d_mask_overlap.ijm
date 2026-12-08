@@ -11,6 +11,8 @@
 // object-level colocalization.
 //
 // --- Editable parameters ---
+// Summary choices: off, combined, slice, animal, both.
+// @faba summary = combined
 inputPath = "{img_path_fiji}";
 outputDir = "{output_dir_fiji_slash}";
 imageDir = "{img_dir_fiji_slash}";
@@ -19,6 +21,7 @@ documentLabel = "{file_stem_raw}";
 normalizedDocumentLabel = "{file_stem}";
 documentFilename = "{document_filename_raw}";
 explicitRoiList = "{roi_paths_joined}";
+useMatchingRois = true; // Set false for whole-field analysis even when ROI files exist.
 primaryChannel = 1;
 secondaryChannel = 2;
 tertiaryChannel = 3;
@@ -159,9 +162,9 @@ if (useTertiaryChannel && tertiarySourceTitle == "") failAndQuit("unable to reso
 
 // --- Build optional 3D ROI mask from loaded 2D ROIs ---
 roiManager("Reset");
-if (explicitRoiList != "") {
+if (useMatchingRois && explicitRoiList != "") {
 {roi_manager_open_block}
-} else {
+} else if (useMatchingRois) {
     roiZipRaw = imageDir + documentLabel + ".zip";
     roiRoiRaw = imageDir + documentLabel + ".roi";
     roiZipRoiSetRaw = imageDir + "RoiSet_" + documentLabel + ".zip";

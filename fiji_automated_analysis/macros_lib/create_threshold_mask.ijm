@@ -8,6 +8,8 @@
 // preprocessing parameters.
 //
 // --- Editable parameters ---
+// Summary choices: off, combined, slice, animal, both.
+// @faba summary = off
 inputPath = "{img_path_fiji}";
 outputDir = "{output_dir_fiji_slash}";
 fallbackOutputDir = "{img_dir_fiji_slash}";

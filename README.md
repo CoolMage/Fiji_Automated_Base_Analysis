@@ -18,8 +18,7 @@ Bio-Formats and Fiji plugins.
 The installers include Python and Tk. Install [Fiji](https://fiji.sc/) separately.
 
 For a single multichannel TIFF projection per input, select **Macro configuration →
-Use bundled library macro → save_mip → Save**. This turns on **Save processed images**
-and selects the **MIP** output folder. For **Fiji / ImageJ executable**, choose
+Use bundled library macro → save_mip → Save**. The program creates the **MIP** output folder automatically. For **Fiji / ImageJ executable**, choose
 the launcher inside your extracted Fiji installation, such as `fiji-windows-x64.exe`
 or `ImageJ-win64.exe`. **Detect Fiji** checks common locations and offers a folder
 search for portable installations. The desktop app remembers a working launcher
@@ -226,6 +225,32 @@ GitHub release named, for example, `v1.2.0`.
 
 ## Universal macros
 
+Select **Choose macro → Use bundled library macro → save_mip** for one TIFF
+per input. The default uses all Z slices and preserves channels, time points
+and pixel type. Edit the setting near the top of the macro before choosing **Save**.
+
+| Macro header | Z slices included in each MIP |
+| --- | --- |
+| `// @faba z-depth = off` | All slices in each input. |
+| `// @faba z-depth = auto` | As many as the shortest stack among the matched inputs. |
+| `// @faba z-depth = 3` | Exactly three. The batch stops before writing projections if any input is shorter. |
+
+For a common depth, the runner reads the Z size of the first Bio-Formats
+series in every matched file. The macro measures each plane's raw mean
+intensity across the full field and averages over time within each channel.
+With `balanceChannels = true`, each varying channel's Z profile is scaled
+to 0–1 before adding the profiles. Constant channels contribute zero.
+Set it to `false` to use raw intensity units. The macro repeatedly removes
+the weaker of the two remaining end slices. When the ends tie, it trims the
+side with fewer removals, starting at the first slice on an exact tie.
+The retained interval is contiguous and shared by every channel and frame.
+**Image → Show Info** in the TIFF records its one-based source Z range.
+
+Use `measure_z_intensity_profile` to export mean, minimum and maximum
+intensity by channel, Z and time for inspection. Use
+`export_selected_channel_stack` to save a single channel with its Z and
+time dimensions intact. Set `sourceChannel` in the header to its one-based index.
+
 Choose **Macro configuration → Library macro**. For a Z projection of each
 channel use `create_mip_per_channel`. Use `measure_full_image_per_channel`
 for whole-field measurements or `measure_rois_per_channel` for one row per
@@ -267,10 +292,16 @@ FIJI_GUI_SCALE=2.0 ./run_gui.sh
 Open **Macro configuration** to choose one of the supported macro sources:
 
 - **Full macro code** for pasted Fiji macro code.
+- **Macro file** for a local `.ijm` file.
 - **Library macro** for a bundled template.
 
-Both modes support project placeholders such as `{input_path}`, `{out_csv}`,
-and `{roi_manager_open_block}`.
+All three sources support project placeholders. The GUI and CLI supply the
+image paths, CSV paths and matching ROIs used by the selected code.
+Configure optional exports in the editable IJM header. Measurement macros
+also have a `// @faba summary = combined` or `off` line. Set it to `off`
+to keep only per-image tables. Choose `slice`, `animal`, or `both` for
+additional mean tables. The GUI's summary aggregation section contains the
+filename patterns for those groups.
 
 ## Command Line Usage
 
@@ -324,8 +355,8 @@ image, runs `Measure`, closes images, and quits Fiji.
 | `--save-processed` | Create processed image output paths. |
 | `--save-measurements` | Create per-document measurement CSV paths. |
 | `--measurement-prefix` | Prefix for combined measurement summaries. |
-| `--generate-measurement-summary` | Enable the combined summary table. Disabled by default. |
-| `--skip-measurement-summary` | Disable the combined summary table; kept for compatibility. |
+| `--generate-measurement-summary` | Enable the combined summary for this run. |
+| `--skip-measurement-summary` | Disable combined and aggregated summaries for this run. |
 | `--fiji-path` | Explicit Fiji/ImageJ executable path. |
 | `--validate` | Validate the Fiji/ImageJ setup and exit. |
 | `--list-macros` | Print bundled macro names and exit. |
@@ -386,8 +417,9 @@ Custom macro code can use placeholders that are replaced for each image:
 | `{roi_manager_open_block}` | Fiji statements that open matched ROIs. |
 | `{roi_paths}`, `{roi_paths_native}` | ROI path lists. |
 
-Enable `--save-processed` or `--save-measurements` when a macro uses the
-corresponding output placeholders.
+Output placeholders automatically request their corresponding directories.
+For a common-depth projection, `{batch_z_depth}` supplies the validated
+number of slices, or zero when equalization is off.
 
 ## 3D Deconvolution
 
