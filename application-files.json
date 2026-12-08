@@ -1,10 +1,10 @@
 {
-  "version": "1.1.2",
+  "version": "1.1.3",
   "files": {
     "Start_GUI_Windows.cmd": "e534894b7d8a74a53b88eeebd89e22748bb5f725a10ff0fa699cead9b5641880",
     "config.py": "08d67c225413acbf73335216148eb6272429224fbb7c95bc5dd0b90ccdd7388d",
     "core_processor.py": "e974cbf5f4251b6bf16efe3f9a0bad896c46694ddaeca9a8dfdf44fcd3809679",
-    "fiji_automated_analysis/__init__.py": "bf44b50a12bcfd97ef69aa765c6730af043c6ff2da9e1df3e09571c8ec6a45ec",
+    "fiji_automated_analysis/__init__.py": "86b269608473c59581eea505f636f201c1a0ce7731526872ea020fef03841203",
     "fiji_automated_analysis/assets/savvykit.png": "2db7ad694c44938b1a0c3ca6a6e225e8a81b7ccf436d887875d50a6948ef3539",
     "fiji_automated_analysis/cli.py": "7346b7730d8d3a9a94367a20f36ebd4071177552209f9f7c99863649533a74ed",
     "fiji_automated_analysis/config.py": "9fb7b1b3e9b044f974c40750fb77395b8c13ef2f0cf3b9755d118e323a6bb181",
